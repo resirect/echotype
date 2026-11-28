@@ -1,0 +1,27 @@
+pkgbase = echotype
+	pkgdesc = Live, word-synced lyrics for any MPRIS music player
+	pkgver = 2.0.0
+	pkgrel = 1
+	url = https://github.com/resirect/echotype
+	arch = any
+	license = MIT
+	license = OFL-1.1
+	makedepends = python-build
+	makedepends = python-installer
+	makedepends = python-setuptools
+	makedepends = python-wheel
+	depends = python
+	depends = python-gobject
+	depends = python-cairo
+	depends = gtk4
+	depends = libadwaita
+	depends = hicolor-icon-theme
+	optdepends = uv: install the word-alignment pack (fetches its own Python 3.12)
+	optdepends = ffmpeg: decode more audio formats for alignment
+	optdepends = gst-plugins-good: record streamed songs for alignment (pulsesrc)
+	optdepends = libpulse: record streamed songs for alignment (parec fallback)
+	optdepends = xdg-desktop-portal: system accent colour
+	source = echotype-2.0.0.tar.gz::https://github.com/resirect/echotype/archive/refs/tags/v2.0.0.tar.gz
+	sha256sums = 31e4882250d7abfe00321c599cb785b39064ea97bbade2c773c7383f25eec473
+
+pkgname = echotype

@@ -26,13 +26,25 @@ its icon.
 | Works on | any Linux system | Arch, Fedora, Ubuntu/Debian, openSUSE and similar |
 | Needs extra system packages | no, everything comes bundled | yes, a few standard ones |
 | Music it can see | your **Music** and **Downloads** folders | everywhere |
-| Download size | large (over 1 GB the first time) | small |
+| Download size | large (the GNOME runtime, the first time) | small |
 | Best for | most people | music stored outside those folders, or trying the newest changes |
 
 ### Option 1: Flatpak
 
-You need Flatpak and its builder. Most systems have Flatpak already; paste
-the line for your system to get both:
+**The easy way:** download `EchoType-2.0.0.flatpak` from the
+[latest release](https://github.com/resirect/echotype/releases/latest) and
+open it with your software centre (GNOME Software, KDE Discover), or run:
+
+```sh
+flatpak install --user EchoType-2.0.0.flatpak
+```
+
+The first time, it also downloads the GNOME runtime from Flathub. You need
+Flatpak itself, which most systems already have (otherwise see
+[flatpak.org/setup](https://flatpak.org/setup/)).
+
+**Or build it yourself.** You need Flatpak and its builder; paste the line for
+your system to get both:
 
 | Your system | Command |
 | --- | --- |
