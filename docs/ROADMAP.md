@@ -37,8 +37,10 @@ Status of the 2.0 rebuild.
   A 6 -> 4, B 3 -> 0; a third song 30 -> 36 of 37 lines aligned. Costs ~+50% align time.
 
 ## Next
-1. Publish: AUR package (needs an AUR account) and a Flathub submission (manifest with a
-   `git` source pinned to the latest tag).
+1. Publish: AUR package (registration was closed on 2026-11-28; the PKGBUILD is ready).
+   Flathub is not an option: its policy forbids AI-generated manifests and submissions.
+   The app is distributed from its own signed Flatpak repository on GitHub Pages,
+   rebuilt by `.github/workflows/flatpak-repo.yml` on every `v*` tag.
 2. Still untested inside the Flatpak sandbox: installing the 1.5 GB alignment pack and the
    sync check.
 3. Try the sync check with more players (VLC, Rhythmbox, Strawberry).
