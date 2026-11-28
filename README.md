@@ -1,6 +1,6 @@
 # EchoType
 
-**Karaoke-style lyrics for the music you are already playing.**
+**Live, word-synced lyrics for whatever you're playing.**
 
 EchoType opens a window that shows the lyrics of the current song a few big
 words at a time, lighting up each word as it is sung. It works with almost any

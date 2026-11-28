@@ -2,7 +2,7 @@
 pkgname=echotype
 pkgver=2.0.0
 pkgrel=1
-pkgdesc='Big, word-synced lyric captions for any MPRIS music player'
+pkgdesc='Live, word-synced lyrics for any MPRIS music player'
 arch=('any')
 url='https://github.com/resirect/echotype'
 license=('MIT' 'OFL-1.1')

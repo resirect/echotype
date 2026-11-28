@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.resirect.EchoType</id>
   <name>EchoType</name>
-  <summary>Big, word-synced lyric captions for any music player</summary>
+  <summary>Live, word-synced lyrics for any music player</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <description>

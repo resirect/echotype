@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "echotype"
 dynamic = ["version"]
-description = "Big, word-synced lyric captions for any Linux music player (MPRIS)"
+description = "Live, word-synced lyrics for any Linux music player (MPRIS)"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "echotype/data/fonts/OFL.txt"]
