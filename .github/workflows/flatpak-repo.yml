@@ -1,0 +1,58 @@
+# Builds the Flatpak on every release tag and publishes it, signed, as a
+# Flatpak repository on GitHub Pages (https://resirect.github.io/echotype/).
+# Needs the repository secret FLATPAK_GPG_KEY (armored private signing key).
+name: flatpak repo
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: flatpak-repo
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Flatpak tools and the GNOME SDK
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub org.gnome.Platform//51 org.gnome.Sdk//51
+      - name: Import the signing key
+        env:
+          KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+        run: |
+          export GNUPGHOME=$RUNNER_TEMP/gnupg; mkdir -m700 $GNUPGHOME
+          echo "$KEY" | gpg --batch --import
+          echo "GNUPGHOME=$GNUPGHOME" >> $GITHUB_ENV
+          echo "KEYID=$(gpg --list-keys --with-colons | awk -F: '/^fpr/{print $10; exit}')" >> $GITHUB_ENV
+      - name: Fetch the published repository
+        run: |
+          mkdir -p site
+          if git fetch --depth=1 origin gh-pages; then
+            git --work-tree=site checkout FETCH_HEAD -- . && git reset -q
+          fi
+          [ -d site/repo ] || ostree init --mode=archive-z2 --repo=site/repo
+      - name: Build and sign
+        run: |
+          flatpak-builder --user --force-clean --disable-rofiles-fuse \
+            --default-branch=stable --repo=site/repo \
+            --gpg-sign=$KEYID --gpg-homedir=$GNUPGHOME \
+            build packaging/flatpak/io.github.resirect.EchoType.yml
+          flatpak build-update-repo --generate-static-deltas --prune --prune-depth=3 \
+            --title=EchoType --gpg-sign=$KEYID --gpg-homedir=$GNUPGHOME site/repo
+          cp packaging/flatpak/site/* site/
+          cp data/icons/io.github.resirect.EchoType.png site/icon.png
+          touch site/.nojekyll
+      - name: Publish to GitHub Pages
+        run: |
+          cd site
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -q -m "Flatpak repository for ${GITHUB_REF_NAME}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

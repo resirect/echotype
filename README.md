@@ -27,22 +27,29 @@ its icon.
 | Needs extra system packages | no, everything comes bundled | yes, a few standard ones |
 | Music it can see | your **Music** and **Downloads** folders | everywhere |
 | Download size | large (the GNOME runtime, the first time) | small |
+| Updates | automatic, with your other Flatpak apps | `git pull` and run the script again |
 | Best for | most people | music stored outside those folders, or trying the newest changes |
 
 ### Option 1: Flatpak
 
-**The easy way:** download
-[EchoType.flatpak](https://github.com/resirect/echotype/releases/latest/download/EchoType.flatpak)
-from the [latest release](https://github.com/resirect/echotype/releases/latest) and
-open it with your software centre (GNOME Software, KDE Discover), or run:
+**The easy way:** open
+[this install link](https://resirect.github.io/echotype/echotype.flatpakref)
+with your software centre (GNOME Software, KDE Discover), or paste this into a
+terminal:
 
 ```sh
-flatpak install --user EchoType.flatpak
+flatpak install --user https://resirect.github.io/echotype/echotype.flatpakref
 ```
 
-The first time, it also downloads the GNOME runtime from Flathub. You need
-Flatpak itself, which most systems already have (otherwise see
+Updates then arrive together with your other Flatpak apps. The first time, it
+also downloads the GNOME runtime from Flathub. You need Flatpak itself, which
+most systems already have (otherwise see
 [flatpak.org/setup](https://flatpak.org/setup/)).
+
+Prefer a single file? Each
+[release](https://github.com/resirect/echotype/releases/latest) also has
+`EchoType.flatpak` (`flatpak install --user EchoType.flatpak`), but that one
+does not update itself.
 
 **Or build it yourself.** You need Flatpak and its builder; paste the line for
 your system to get both:
