@@ -1,0 +1,51 @@
+# Roadmap
+
+Status of the 2.0 rebuild.
+
+## Done (2.0.0.dev0)
+- GTK4/libadwaita window, same caption look as 1.x, settings on `Tab`.
+- Any MPRIS player: discovery, follow-the-playing-one, pinning, interpolated position,
+  Seeked handling, stuck-position fallback (Spotify), playerctld proxy ignored.
+- Lyrics: library (1.x compatible + cross-player lookup by audio file / Artist - Title),
+  sidecar .lrc/.elrc/.ttml, LRCLIB with duration check, opt-in NetEase / Better Lyrics.
+- Local word alignment: Demucs vocals, own CTC Viterbi over wav2vec2 960h, per-line windows
+  with neighbour context, confidence gate, first-word retry, untrusted-tail re-estimate.
+- XDG paths, pyproject, desktop file, AppStream metainfo, install.sh, CI for pure-Python tests.
+
+## Done (2.0.0.dev0, continued)
+- Streamed tracks: records `<default sink>.monitor` (GStreamer pulsesrc, parec fallback), places
+  chunks on the song timeline from the player position, aligns after the song. Stream vs file
+  timing: median +8 ms.
+- 23 extra languages via permissively licensed wav2vec2 XLSR models (no MMS / VoxPopuli),
+  loaded without `transformers`; script + stopword language guess, `[la:]` tag; stricter gate.
+- Whisper transcription (faster-whisper) for songs with no lyrics anywhere.
+- Library browser (`B`) and fix panel (`E`, tap `T`, re-align tapped lines anchored at the tap). Settings, fix and library are side panels inside the caption window.
+- Caption colour from album art / wallpaper (12 desktop & tool readers) / portal accent colour;
+  window size presets (re-map, so it works on any floating WM / X11).
+- Flatpak manifest (GNOME 51, bundled uv) and AUR PKGBUILD; PyAV decode fallback (no ffmpeg needed).
+
+- Sync check (sync.py): listens 4 s to the output after play/seek/track change, matches the
+  local file (envelope shortlist + waveform verify, no numpy) and corrects the player clock.
+  Some players report a position seconds away from what is heard (output buffering,
+  inexact MP3 seeking); after the check the captions are within a few hundredths of a second.
+- Settings, library and fix timing are side panels in the main window; V hides the transport;
+  (MUSIC) size setting; wallpaper colour from video wallpapers (mpvpaper etc.); animated-
+  wallpaper MPRIS players are ignored; 1.x-aligned songs are re-aligned on next play.
+
+- Aligner outros (2026-11-28): context word from unaligned previous lines + block repair pass
+  for weak lines. Words off by >0.5 s: song A 55 -> 32, song B 14 -> 11; badly accepted lines
+  A 6 -> 4, B 3 -> 0; a third song 30 -> 36 of 37 lines aligned. Costs ~+50% align time.
+
+## Next
+1. Before publishing (APP_ID/HOMEPAGE now set to resirect): set the Flatpak git source,
+   PKGBUILD `url`/maintainer/checksum and `__version__ = '2.0.0'`; add screenshots to metainfo.
+2. Flatpak builds and runs (2026-11-28); still untested: installing the 1.5 GB pack inside the
+   sandbox, and the sync check inside the sandbox. Rebuild it before release (it predates the
+   sync check and the panel changes).
+3. Try the sync check with more players (VLC, Rhythmbox, Strawberry).
+4. Spanish/French/German/Italian aligners (Apache-licensed XLSR fine-tunes exist; needs evaluation).
+
+## Alignment evaluation
+`scratch` method: take a hand-timed ELRC, keep only jittered (±0.5 s) line stamps, align, compare
+word onsets. Song A (hand-timed): 77% of words within 0.2 s vs 31% for the 1.x syllable estimate.
+Song B (reference itself machine-made): 64% vs 42%.

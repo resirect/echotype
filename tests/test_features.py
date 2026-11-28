@@ -1,0 +1,319 @@
+"""Language detection, stream capture placement, colours, library management."""
+import struct
+import wave
+
+import pytest
+
+from echotype import capture, colors, store
+from echotype.align import models
+
+META = {'xesam:title': 'Song', 'xesam:artist': ['A'], 'mpris:length': 200_000_000,
+        'xesam:url': 'https://example.invalid/x'}
+
+
+@pytest.fixture(autouse=True)
+def isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv('XDG_DATA_HOME', str(tmp_path / 'data'))
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path / 'config'))
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
+
+
+@pytest.mark.parametrize('text, language', [
+    ('Hello darkness my old friend', 'en'),
+    ('Вставай, страна огромная', 'ru'),
+    ('Ще не вмерла України і слава', 'uk'),
+    ('夜に駆ける の 歌詞', 'ja'),
+    ('我爱你中国', 'zh'),
+    ('사랑해요 너를', 'ko'),
+    ('Σε γνωρίζω από την κόψη', 'el'),
+    ('حبيبي يا نور العين', 'ar'),
+    ('گل گندم چه زیبا', 'fa'),
+])
+def test_detect_language(text, language):
+    assert models.detect_language(text) == language
+
+
+def test_only_permissive_models_are_listed():
+    for language, entry in models.HF_MODELS.items():
+        licence = entry[1] if isinstance(entry, tuple) else entry.get('license', '')
+        assert 'nc' not in str(licence).lower(), language
+
+
+def frames(n, value):
+    return struct.pack('<%dh' % (n * capture.CHANNELS), *([value] * n * capture.CHANNELS))
+
+
+def test_capture_places_chunks_on_song_timeline(tmp_path):
+    rec = capture.Recorder('k', 10, lambda: (0.0, True))
+    chunk = capture.RATE // 10  # 100 ms
+    # Chunks arrive as the player reports 2.1 s, 2.2 s, ... (slight jitter).
+    for i, jitter in enumerate((0, .004, -.003, .002, 0)):
+        rec.add(frames(chunk, 1000 + i), now=2.1 + i * .1 + jitter + capture.LATENCY)
+    path = tmp_path / 'c.wav'
+    rec.save(path)
+    with wave.open(str(path)) as w:
+        data = w.readframes(w.getnframes())
+    samples = struct.unpack('<%dh' % (len(data) // 2), data)
+    left = samples[::capture.CHANNELS]
+    nonzero = [i for i, s in enumerate(left) if s]
+    assert abs(nonzero[0] / capture.RATE - 2.0) < .01
+    assert abs((nonzero[-1] + 1) / capture.RATE - 2.5) < .01
+    # contiguous apart from the gentle drift correction (a few samples)
+    assert abs(len(nonzero) - 5 * chunk) < capture.RATE // 1000
+
+
+def test_capture_follows_seek_and_pause():
+    rec = capture.Recorder('k', 60, lambda: (0.0, True))
+    chunk = capture.RATE // 10
+    rec.add(frames(chunk, 1), now=5.0 + capture.LATENCY)
+    rec.add(frames(chunk, 1), now=40.0 + capture.LATENCY)  # seek
+    assert rec.cursor == int(40.0 * capture.RATE)
+    rec.position = lambda: (41.0, False)
+    rec.add(frames(chunk, 1))  # paused: dropped
+    assert rec.cursor is None
+    assert 0 < rec.coverage < .1 and not rec.ready()
+
+
+def test_palette_picks_dominant_hue_and_stays_readable():
+    red = [(220, 30, 30)] * 60 + [(30, 30, 220)] * 20 + [(5, 5, 5)] * 200
+    r, g, b = colors.palette_color(red)
+    assert r > g and r > b and max(r, g, b) > 200
+    assert colors.palette_color([(128, 128, 128)] * 10) == colors.palette_color([], 'balanced')
+    assert len(set(colors.palette_color(red, 'monochrome'))) == 1
+    for style in colors.STYLES:
+        assert max(colors.palette_color(red, style)) >= 180  # readable on dark
+
+
+def test_wallpaper_readers_never_raise(tmp_path, monkeypatch):
+    monkeypatch.setenv('XDG_CURRENT_DESKTOP', 'nothing')
+    assert colors.current_wallpaper(tmp_path) is None or colors.current_wallpaper(tmp_path).is_file()
+
+
+def test_feh_wallpaper(tmp_path):
+    image = tmp_path / 'wall.png'
+    image.write_bytes(b'\x89PNG\r\n\x1a\n')
+    (tmp_path / '.fehbg').write_text("#!/bin/sh\nfeh --no-fehbg --bg-fill '%s'\n" % image)
+    assert colors._feh(tmp_path) == image
+
+
+def test_library_entries_and_delete():
+    store.save_library(META, '[00:01.00]one\n')
+    other = dict(META, **{'xesam:title': 'Other'})
+    store.save_library(other, '[00:02.00]two\n')
+    entries = store.library_entries()
+    assert len(entries) == 2
+    target = store.locate_library(META)
+    store.delete_library(target)
+    assert store.locate_library(META) is None
+    assert len(store.library_entries()) == 1
+    kept = list((store.data_dir() / 'history' / 'deleted').rglob('*'))
+    assert any(p.is_file() and p.read_text() == '[00:01.00]one\n' for p in kept)
+
+
+@pytest.mark.parametrize('text, language', [
+    ('Eu não sei se você vai voltar para mim, mas eu te espero com o coração', 'pt'),
+    ('Ik weet niet wat je van mij wilt maar ik ben er nog voor jou', 'nl'),
+    ('Nie wiem czy to jest miłość ale ja już nie mogę bez ciebie', 'pl'),
+    ('Ben seni çok sevdim ama sen beni hiç anlamadın bu gece', 'tr'),
+    ('Jag vet inte vad du vill men det är du och jag i natt', 'sv'),
+    ('Somewhere over the rainbow way up high, there is a land that I heard of', 'en'),
+    ('Despacito quiero respirar tu cuello despacito', 'en'),  # no Spanish aligner: English model
+])
+def test_latin_language(text, language):
+    assert models.detect_language(text) == language
+
+
+def test_language_tag():
+    assert models.tagged_language('[ar:X]\n[la:PT]\n[00:01.00]oi') == 'pt'
+    assert models.tagged_language('[00:01.00]hello') is None
+
+
+def test_phrase_lines_break_at_pauses_not_scraps():
+    import importlib.util
+    import pathlib
+    pytest.importorskip('numpy')
+    spec = importlib.util.spec_from_file_location(
+        'worker', pathlib.Path(__file__).parent.parent / 'echotype/align/worker.py')
+    worker = importlib.util.module_from_spec(spec)
+    import sys
+    sys.path.insert(0, str(pathlib.Path(spec.origin).parent))
+    spec.loader.exec_module(worker)
+    text = 'I put on the shades and see through the lies today has a way of scarring your eyes'.split()
+    words, t = [], 0.0
+    for i, word in enumerate(text):
+        t += 1.5 if i == 10 else .3  # a clear pause before "today"
+        words.append((t, t + .25, word, i in (9, len(text) - 1)))
+    lines = [' '.join(w[2] for w in line) for line in worker.phrase_lines(words)]
+    assert lines == ['I put on the shades and see through the lies',
+                     'today has a way of scarring your eyes']
+    assert worker.phrase_lines(words[:3]) == [words[:3]]
+
+
+def test_wallpaper_players_skipped(tmp_path):
+    from echotype.player import is_wallpaper_process
+
+    def proc(pid, comm, parent):
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / 'comm').write_text(comm + '\n')
+        (tmp_path / str(pid) / 'stat').write_text('%d (%s) S %d 0 0' % (pid, comm, parent))
+    proc(10, 'mpvpaper', 1)
+    proc(11, 'mpv', 10)       # mpv started by the wallpaper program
+    proc(20, 'mpv', 1)        # an ordinary mpv
+    proc(21, 'audacious', 5)
+    assert is_wallpaper_process(10, str(tmp_path))
+    assert is_wallpaper_process(11, str(tmp_path))
+    assert not is_wallpaper_process(20, str(tmp_path))
+    assert not is_wallpaper_process(21, str(tmp_path))  # parent 5 missing -> False
+    assert not is_wallpaper_process(99, str(tmp_path))
+
+
+def test_video_wallpaper_detection(tmp_path):
+    from echotype import colors
+    home, proc = tmp_path / 'home', tmp_path / 'proc'
+    video = tmp_path / 'clip.mp4'
+    video.write_bytes(b'x')
+    proc.mkdir()
+    (proc / '42').mkdir()
+    (proc / '42' / 'comm').write_text('mpvpaper\n')
+    (proc / '42' / 'cmdline').write_bytes(b'mpvpaper\0-o\0loop\0*\0' + str(video).encode() + b'\0')
+    (proc / '43').mkdir()
+    (proc / '43' / 'comm').write_text('mpv\n')
+    (proc / '43' / 'cmdline').write_bytes(b'mpv\0' + str(video).encode() + b'\0')
+    home.mkdir()
+    assert colors.running_video_wallpaper(home, str(proc)) == video.resolve()
+    (proc / '42' / 'comm').write_text('bash\n')
+    assert colors.running_video_wallpaper(home, str(proc)) is None  # plain mpv is not a wallpaper
+    state = home / '.local/state/noctalia/mpvpaper'
+    state.mkdir(parents=True)
+    (state / 'assignments.json').write_text('{"assignments": {"*": "%s"}}' % video)
+    assert colors.running_video_wallpaper(home, str(proc)) == video.resolve()
+
+
+def test_noctalia_prefers_last_wallpaper(tmp_path):
+    from echotype import colors
+    old, new = tmp_path / 'old.jpg', tmp_path / 'new.jpg'
+    old.write_bytes(b'x')
+    new.write_bytes(b'x')
+    conf = tmp_path / '.local/state/noctalia'
+    conf.mkdir(parents=True)
+    (conf / 'settings.toml').write_text(
+        '[wallpaper]\n[wallpaper.last]\npath = "%s"\n[wallpaper.monitors.eDP-1]\npath = "%s"\n' % (new, old))
+    assert colors._noctalia(tmp_path) == new
+
+
+def test_legacy_alignment_is_redone():
+    from echotype import lrc
+    old = '[offset:-300]\n[tool:EchoType phonetic vocal alignment]\n[00:01.00]<00:01.00>hi <00:01.50>there\n'
+    assert lrc.legacy_alignment(old)
+    assert not lrc.legacy_alignment('[x-echotype-timing:aligned 3/3 lines]\n[tool:EchoType x]\n[00:01.00]hi\n')
+    assert not lrc.legacy_alignment('[tool:LRC Maker]\n[00:01.00]hi\n')
+    assert not lrc.legacy_alignment('[00:01.00]<00:01.00>hi\n')
+    # legacy sign: -300 means 0.3 s earlier
+    assert lrc.parse_lrc(old)[0][0] == .7
+
+
+def test_sync_finds_known_shift():
+    import random
+    from echotype import sync
+    rnd = random.Random(4)
+    rate = sync.RATE
+    # 12 s "song": random bursts (onsets) on silence
+    song = [0] * (12 * rate)
+    t = 0
+    while t < len(song) - rate:
+        t += int(rnd.uniform(.12, .45) * rate)
+        for i in range(int(.08 * rate)):
+            if t + i < len(song):
+                song[t + i] = int(rnd.uniform(-1, 1) * 12000)
+    true = 1.25  # player reports 1.25 s ahead of what is heard
+    heard_start = 4.0
+    heard = song[int(heard_start * rate):int((heard_start + 4) * rate)]
+    chunks, size = [], sync.FRAME * 4
+    for k in range(0, len(heard), size):
+        data = __import__('array').array('h', heard[k:k + size]).tobytes()
+        end_heard = heard_start + (k + len(heard[k:k + size])) / rate
+        chunks.append((end_heard + true, True, data))
+    samples, reported, skip = sync.stamped_frames(chunks)
+    rec = sync.onset_envelope(samples)[skip:]
+    reported = reported[skip:skip + len(rec)]
+    rec = rec[:len(reported)]
+    start = reported[0] - sync.SEARCH - .5
+    ref_samples = song[int(start * rate):]
+    shift, score, margin = sync.best_shift(rec, reported, sync.onset_envelope(ref_samples), start)
+    assert abs(shift - true) <= .02 and score > sync.MIN_SCORE and margin > sync.MIN_MARGIN, (shift, score, margin)
+
+
+def test_sync_rejects_seek_during_listen():
+    import array
+    from echotype import sync
+    blank = array.array('h', [0] * sync.FRAME * 4).tobytes()
+    chunks = [(10.0, True, blank), (10.04, True, blank), (30.0, True, blank)]
+    assert sync.stamped_frames(chunks) is None
+    assert sync.stamped_frames([(10.0, False, blank)]) is None
+
+
+def test_player_correction():
+    from echotype.player import Player
+    p = Player('org.mpris.MediaPlayer2.x')
+    p.set_anchor(10.0)
+    p.correction = 1.25
+    assert abs(p.position() - 8.75) < 1e-6 and abs(p.raw_position() - 10.0) < 1e-6
+    p.learned['seek'] = -.3
+    p.sync_reset('seek')
+    assert p.correction == -.3 and p.sync_event == 'seek'
+    p.sync_reset('track')
+    assert p.correction == 0.0
+
+
+def _load_worker():
+    import importlib.util
+    import pathlib
+    import sys
+    spec = importlib.util.spec_from_file_location(
+        'worker', pathlib.Path(__file__).parent.parent / 'echotype/align/worker.py')
+    worker = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(pathlib.Path(spec.origin).parent))
+    spec.loader.exec_module(worker)
+    return worker
+
+
+class _FakeAligner:
+    """Knows the true word onsets; a one-line window is hopeless (wrong
+    place, low score) for the line in ``hard``, a multi-line block is right."""
+    language, accept = 'en', .18
+
+    def __init__(self, truth, hard, block_offset=0.0):
+        self.truth, self.hard, self.block_offset = truth, hard, block_offset
+
+    def supported(self, text):
+        return True
+
+    def align(self, audio, offset, words):
+        where = {w: (k, t) for k, line in enumerate(self.truth) for t, w in line}
+        whole = sum(all(w in words for _, w in line) for line in self.truth)
+        out = []
+        for word in words:
+            k, t = where[word]
+            if k != self.hard:
+                out.append((t, t + .2, .7))
+            elif whole > 1:  # a block: neighbours pin the hard line down
+                out.append((t + self.block_offset, t + self.block_offset + .2, .6))
+            else:
+                out.append((t - 1.5, t - 1.3, .05))
+        return out
+
+
+def test_aligner_repairs_unsure_line_in_a_block():
+    np = pytest.importorskip('numpy')
+    worker = _load_worker()
+    truth = [[(10.0, 'one'), (10.4, 'two')], [(12.0, 'three'), (12.5, 'four')],
+             [(14.0, 'five'), (14.4, 'six')]]
+    rows = [(line[0][0], ' '.join(w for _, w in line), []) for line in truth]
+    audio = np.zeros(int(20 * worker.RATE), np.float32)
+    output, report = worker.align_lines(rows, audio, audio, _FakeAligner(truth, hard=1))
+    middle = [o for o in output if o[1] == 'three four'][0]
+    assert [round(t, 2) for t, _ in middle[2]] == [12.0, 12.5]
+    assert report['repaired'] == 1 and report['kept'] == 0 and 12.0 not in report['flagged']
+    # A block answer far from the line's stamp is still refused.
+    output, report = worker.align_lines(rows, audio, audio, _FakeAligner(truth, hard=1, block_offset=3.0))
+    assert report['kept'] == 1 and not [o for o in output if o[1] == 'three four'][0][2]

@@ -1,0 +1,356 @@
+"""Follow any MPRIS2 media player over the session D-Bus (Gio, no extra deps).
+
+Position is not signalled by MPRIS, so it is interpolated from the last
+sample with the playback Rate, re-sampled every second, and snapped on
+``Seeked``. Players that report a stuck Position (Spotify's Linux client and
+some browsers report 0) fall back to a local clock started at track change.
+"""
+import time
+
+from gi.repository import Gio, GLib
+
+PREFIX = 'org.mpris.MediaPlayer2.'
+PATH = '/org/mpris/MediaPlayer2'
+IFACE = 'org.mpris.MediaPlayer2.Player'
+POLL_MS = 1000
+# Proxies that mirror another player; following them would duplicate it.
+IGNORED = {PREFIX + 'playerctld'}
+# Animated-wallpaper programs that embed mpv/gstreamer and so show up as an
+# always-"Playing" MPRIS player looping a short video.
+WALLPAPER_PROGRAMS = {'mpvpaper', 'hidamari', 'xwinwrap', 'komorebi', 'linux-wallpaperengine',
+                      'wallpaperengine', 'swww-daemon', 'gslapper', 'awww-daemon'}
+
+
+def is_wallpaper_process(pid, proc='/proc'):
+    """True if ``pid`` is (a child of) an animated-wallpaper program.
+    Linux only; elsewhere, or when /proc hides the process (sandbox), False."""
+    for _ in range(3):  # the program itself, or mpv started by it
+        try:
+            with open('%s/%d/comm' % (proc, pid)) as f:
+                comm = f.read().strip()
+            with open('%s/%d/stat' % (proc, pid)) as f:
+                parent = int(f.read().rsplit(')', 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if comm in WALLPAPER_PROGRAMS:
+            return True
+        if parent <= 1:
+            return False
+        pid = parent
+    return False
+
+
+def _plain(value):
+    if isinstance(value, GLib.Variant):
+        value = value.unpack()
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, tuple):
+        return [_plain(v) for v in value]
+    return value
+
+
+class Player:
+    def __init__(self, name):
+        self.name = name
+        self.owner = None
+        self.identity = name[len(PREFIX):].split('.')[0]
+        self.status = 'Stopped'
+        self.metadata = {}
+        self.rate = 1.0
+        self.can_seek = True
+        self.anchor_pos = 0.0
+        self.anchor_t = time.monotonic()
+        self.became_playing = 0.0
+        self.zero_polls = 0
+        self.clock_only = False
+        # Seconds the reported position runs ahead of what is audible (see
+        # sync.py); per kind of event ('track', 'seek', 'resume') the last
+        # measured value is reused until a new check finishes.
+        self.correction = 0.0
+        self.learned = {}
+        self.sync_event = 'start'  # check once when first seen playing
+
+    @property
+    def playing(self):
+        return self.status == 'Playing'
+
+    @property
+    def trackid(self):
+        md = self.metadata
+        return (md.get('mpris:trackid'), md.get('xesam:title'), md.get('xesam:url'),
+                str(md.get('xesam:artist')))
+
+    def raw_position(self):
+        """Position as the player reports it (interpolated)."""
+        if not self.playing:
+            return self.anchor_pos
+        return self.anchor_pos + (time.monotonic() - self.anchor_t) * (self.rate or 1.0)
+
+    def position(self):
+        """Position of what is audible right now."""
+        return max(0.0, self.raw_position() - self.correction)
+
+    def sync_reset(self, event):
+        self.sync_event = event
+        self.correction = self.learned.get(event, 0.0)
+
+    def set_anchor(self, seconds, at=None):
+        self.anchor_pos = max(0.0, seconds)
+        self.anchor_t = at if at is not None else time.monotonic()
+
+
+class PlayerWatcher:
+    """Tracks all players and exposes one *active* player.
+
+    ``on_change(kind)`` is called with 'player', 'track', 'status' or 'seek'.
+    """
+
+    def __init__(self, on_change, pinned=''):
+        self.on_change = on_change
+        self.pinned = pinned
+        self.players = {}
+        self.skipped = set()  # wallpaper players, by bus name
+        self.active = None
+        self.revision = 0
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+        self.bus.signal_subscribe('org.freedesktop.DBus', 'org.freedesktop.DBus', 'NameOwnerChanged',
+                                  '/org/freedesktop/DBus', None, Gio.DBusSignalFlags.NONE,
+                                  self._owner_changed)
+        self.bus.signal_subscribe(None, 'org.freedesktop.DBus.Properties', 'PropertiesChanged',
+                                  PATH, IFACE, Gio.DBusSignalFlags.MATCH_ARG0_NAMESPACE,
+                                  self._properties_changed)
+        self.bus.signal_subscribe(None, IFACE, 'Seeked', PATH, None, Gio.DBusSignalFlags.NONE,
+                                  self._seeked)
+        self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                      'ListNames', None, GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, 2000,
+                      None, self._listed)
+        GLib.timeout_add(POLL_MS, self._poll)
+
+    # --- discovery -----------------------------------------------------------
+    def _listed(self, bus, result):
+        try:
+            names = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            return
+        for name in names:
+            if name.startswith(PREFIX) and name not in IGNORED:
+                self._add(name)
+
+    def _owner_changed(self, bus, sender, path, iface, signal, params):
+        name, old, new = params.unpack()
+        if not name.startswith(PREFIX) or name in IGNORED:
+            return
+        self.skipped.discard(name)
+        if new:
+            self._add(name, new)
+        elif name in self.players:
+            gone = self.players.pop(name)
+            if self.active is gone:
+                self.active = None
+            self._choose()
+
+    def _add(self, name, owner=None):
+        if name in self.skipped:
+            return
+        player = self.players.get(name) or Player(name)
+        self.players[name] = player
+        self._check_wallpaper(player)
+        if owner:
+            player.owner = owner
+        else:
+            self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                          'GetNameOwner', GLib.Variant('(s)', (name,)), GLib.VariantType('(s)'),
+                          Gio.DBusCallFlags.NONE, 2000, None, self._got_owner, player)
+        self.bus.call(name, PATH, 'org.freedesktop.DBus.Properties', 'GetAll',
+                      GLib.Variant('(s)', (IFACE,)), GLib.VariantType('(a{sv})'),
+                      Gio.DBusCallFlags.NONE, 2000, None, self._got_all, player)
+        self.bus.call(name, PATH, 'org.freedesktop.DBus.Properties', 'Get',
+                      GLib.Variant('(ss)', ('org.mpris.MediaPlayer2', 'Identity')),
+                      GLib.VariantType('(v)'), Gio.DBusCallFlags.NONE, 2000, None,
+                      self._got_identity, player)
+
+    def _check_wallpaper(self, player):
+        self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                      'GetConnectionUnixProcessID', GLib.Variant('(s)', (player.name,)),
+                      GLib.VariantType('(u)'), Gio.DBusCallFlags.NONE, 2000, None,
+                      self._got_pid, player)
+
+    def _got_pid(self, bus, result, player):
+        try:
+            pid = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            return
+        if is_wallpaper_process(pid) and self.players.get(player.name) is player:
+            self.skipped.add(player.name)
+            del self.players[player.name]
+            if self.active is player:
+                self.active = None
+            self._choose()
+
+    def _got_owner(self, bus, result, player):
+        try:
+            player.owner = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            pass
+
+    def _got_identity(self, bus, result, player):
+        try:
+            player.identity = str(bus.call_finish(result).unpack()[0]) or player.identity
+            self.on_change('player')
+        except GLib.Error:
+            pass
+
+    def _got_all(self, bus, result, player):
+        try:
+            props = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            return
+        self._apply(player, props, initial=True)
+        self._request_position(player)
+
+    def _by_owner(self, sender):
+        return next((p for p in self.players.values() if p.owner == sender), None)
+
+    # --- state ---------------------------------------------------------------
+    def _apply(self, player, props, initial=False):
+        changed = set()
+        if 'Metadata' in props:
+            before = player.trackid
+            player.metadata = _plain(props['Metadata']) or {}
+            if player.trackid != before:
+                changed.add('track')
+                player.clock_only, player.zero_polls = False, 0
+                player.sync_reset('track')
+                if 'Position' not in props:
+                    player.set_anchor(0.0)
+        if 'PlaybackStatus' in props:
+            status = str(props['PlaybackStatus'])
+            if status != player.status:
+                player.set_anchor(player.raw_position())
+                player.status = status
+                if status == 'Playing':
+                    player.became_playing = time.monotonic()
+                    if 'track' not in changed:
+                        player.sync_reset('resume')
+                changed.add('status')
+        if 'Rate' in props:
+            player.set_anchor(player.raw_position())
+            player.rate = float(props['Rate']) or 1.0
+        if 'CanSeek' in props:
+            player.can_seek = bool(props['CanSeek'])
+        if 'Position' in props and initial:
+            player.set_anchor(int(props['Position']) / 1e6)
+        previous = self.active
+        self._choose(notify=False)
+        if self.active is not previous:
+            self.on_change('player')
+        elif player is self.active:
+            for kind in ('track', 'status'):
+                if kind in changed:
+                    if kind == 'track':
+                        self.revision += 1
+                        self._request_position(player)
+                    self.on_change(kind)
+
+    def _properties_changed(self, bus, sender, path, iface, signal, params):
+        interface, props, _ = params.unpack()
+        player = self._by_owner(sender)
+        if interface == IFACE and player:
+            self._apply(player, props)
+
+    def _seeked(self, bus, sender, path, iface, signal, params):
+        player = self._by_owner(sender)
+        if not player:
+            return
+        player.set_anchor(params.unpack()[0] / 1e6)
+        player.clock_only = False
+        player.sync_reset('seek')
+        if player is self.active:
+            self.revision += 1
+            self.on_change('seek')
+
+    def _choose(self, notify=True):
+        previous = self.active
+        players = list(self.players.values())
+        pinned = self.players.get(self.pinned) if self.pinned else None
+        if pinned:
+            self.active = pinned
+        elif self.active and self.active.name in self.players and self.active.playing:
+            pass
+        else:
+            playing = sorted((p for p in players if p.playing), key=lambda p: p.became_playing)
+            if playing:
+                self.active = playing[-1]
+            elif not (self.active and self.active.name in self.players):
+                self.active = players[0] if players else None
+        if notify and self.active is not previous:
+            self.revision += 1
+            self.on_change('player')
+
+    # --- position polling ----------------------------------------------------
+    def _poll(self):
+        if self.active and self.active.playing:
+            self._request_position(self.active)
+        return True
+
+    def _request_position(self, player):
+        revision = self.revision
+        sent = time.monotonic()
+        self.bus.call(player.name, PATH, 'org.freedesktop.DBus.Properties', 'Get',
+                      GLib.Variant('(ss)', (IFACE, 'Position')), GLib.VariantType('(v)'),
+                      Gio.DBusCallFlags.NONE, 1500, None, self._got_position,
+                      (player, revision, sent))
+
+    def _got_position(self, bus, result, data):
+        player, revision, sent = data
+        try:
+            micros = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            return
+        if revision != self.revision and player is self.active:
+            return  # a seek or track change happened meanwhile; this sample is stale
+        received = time.monotonic()
+        seconds = int(micros) / 1e6
+        if player.playing and seconds <= .05:
+            player.zero_polls += 1
+            # Stuck at 0 while clearly playing: trust our own clock instead.
+            if player.zero_polls >= 3 and received - player.became_playing > 2.5:
+                player.clock_only = True
+            if player.clock_only:
+                return
+        else:
+            player.zero_polls = 0
+            player.clock_only = False
+        # Small jitter is ignored so the caption clock stays smooth.
+        midpoint = (sent + received) / 2
+        predicted = player.anchor_pos + (midpoint - player.anchor_t) * (player.rate if player.playing else 0)
+        if not player.playing or abs(predicted - seconds) > .04:
+            player.set_anchor(seconds, midpoint if player.playing else received)
+
+    # --- control -------------------------------------------------------------
+    def _call(self, method, params=None):
+        if self.active:
+            self.bus.call(self.active.name, PATH, IFACE, method, params, None,
+                          Gio.DBusCallFlags.NONE, 2000, None, None)
+
+    def play_pause(self):
+        self._call('PlayPause')
+
+    def stop(self):
+        self._call('Stop')
+
+    def seek_by(self, seconds):
+        self._call('Seek', GLib.Variant('(x)', (int(seconds * 1e6),)))
+
+    def seek_to(self, seconds):
+        player = self.active
+        if player and player.metadata.get('mpris:trackid'):
+            self._call('SetPosition', GLib.Variant('(ox)', (player.metadata['mpris:trackid'],
+                                                            int(max(0, seconds) * 1e6))))
+        elif player:
+            self.seek_by(seconds - player.raw_position())
+
+    def pin(self, name):
+        self.pinned = name or ''
+        self._choose()

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=EchoType
+Comment=Big, word-synced lyric captions for any music player
+Exec=echotype
+Icon=io.github.resirect.EchoType
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=lyrics;karaoke;captions;mpris;
+StartupNotify=true

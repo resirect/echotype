@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.resirect.EchoType</id>
+  <name>EchoType</name>
+  <summary>Big, word-synced lyric captions for any music player</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>EchoType shows the lyrics of whatever is playing as a few large words at a time,
+      timed to the voice. It follows any MPRIS player and, when only line-timed lyrics
+      exist, aligns every word to the vocals on your own computer.</p>
+  </description>
+  <url type="homepage">https://github.com/resirect/echotype</url>
+  <url type="bugtracker">https://github.com/resirect/echotype/issues</url>
+  <developer id="io.github.resirect">
+    <name>resirect</name>
+  </developer>
+  <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.0.0" date="2026-11-27"/>
+  </releases>
+</component>

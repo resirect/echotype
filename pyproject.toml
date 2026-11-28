@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "echotype"
+dynamic = ["version"]
+description = "Big, word-synced lyric captions for any Linux music player (MPRIS)"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "echotype/data/fonts/OFL.txt"]
+requires-python = ">=3.10"
+# GTK4, libadwaita, PyGObject and pycairo come from the distribution (see README);
+# installing them from PyPI needs a C toolchain and is not recommended.
+dependencies = []
+classifiers = [
+    "Environment :: X11 Applications :: GTK",
+    "Operating System :: POSIX :: Linux",
+    "Topic :: Multimedia :: Sound/Audio :: Players",
+    "Programming Language :: Python :: 3",
+]
+
+[project.optional-dependencies]
+test = ["pytest", "numpy"]
+
+[project.scripts]
+echotype = "echotype.app:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "echotype.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["echotype*"]
+
+[tool.setuptools.package-data]
+echotype = ["data/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
