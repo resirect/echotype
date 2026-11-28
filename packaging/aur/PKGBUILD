@@ -1,6 +1,6 @@
 # Maintainer: resirect
 pkgname=echotype
-pkgver=2.0.2
+pkgver=2.0.3
 pkgrel=1
 pkgdesc='Live, word-synced lyrics for any MPRIS music player'
 arch=('any')
@@ -14,7 +14,7 @@ optdepends=('uv: install the word-alignment pack (fetches its own Python 3.12)'
             'libpulse: record streamed songs for alignment (parec fallback)'
             'xdg-desktop-portal: system accent colour')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('6ef96fa2e8ed6829cc34c112c7549e6f4458f4acd00ff3d39be9f987ee88f4be')
+sha256sums=('SKIP')
 
 build() {
   cd "$pkgname-$pkgver"

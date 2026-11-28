@@ -130,8 +130,10 @@ song itself:
 1. Press `Tab`, open **Timing**, and choose **Alignment pack → Install**.
    This is a one-time download of about 1.5 GB.
 2. From then on, every song with a music file on your computer is timed
-   word by word the first time you play it. It takes a few minutes in the
-   background, and the result is saved, so each song only needs it once.
+   word by word the first time you play it. It runs in the background and
+   takes about 5–15 minutes per song on a typical computer (the lyrics show
+   line by line meanwhile). The result is saved, so each song only needs it
+   once.
 
 Use Spotify or a browser? Turn on **Tab → Timing → Align streamed songs**.
 EchoType then records what your speakers play during the song's first play

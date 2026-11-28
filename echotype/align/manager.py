@@ -40,14 +40,17 @@ def pack_python(settings):
 
 
 def setup_commands():
-    """Commands that build the pack; uv is preferred (it fetches Python 3.12)."""
+    """Commands that build the pack; uv is preferred (it fetches Python 3.12).
+
+    ``--no-cache``: uv would otherwise keep a second copy of PyTorch (~1 GB)
+    in its cache after installing."""
     env = env_dir()
     uv = shutil.which('uv')
     python = str(env / 'bin' / 'python')
     if uv:
-        return [[uv, 'venv', '--python', '3.12', '--seed', str(env)],
-                [uv, 'pip', 'install', '--python', python, *TORCH, '--index-url', TORCH_INDEX],
-                [uv, 'pip', 'install', '--python', python, *REQUIREMENTS]]
+        return [[uv, 'venv', '--no-cache', '--python', '3.12', '--seed', str(env)],
+                [uv, 'pip', 'install', '--no-cache', '--python', python, *TORCH, '--index-url', TORCH_INDEX],
+                [uv, 'pip', 'install', '--no-cache', '--python', python, *REQUIREMENTS]]
     base = next((shutil.which(p) for p in ('python3.12', 'python3.11', 'python3.10') if shutil.which(p)), None)
     if not base:
         return None
@@ -106,7 +109,7 @@ class AlignManager:
         if update and pack_python(self.settings):
             python = pack_python(self.settings)
             uv = shutil.which('uv')
-            commands = [[uv, 'pip', 'install', '--python', python, *REQUIREMENTS] if uv
+            commands = [[uv, 'pip', 'install', '--no-cache', '--python', python, *REQUIREMENTS] if uv
                         else [python, '-m', 'pip', 'install', *REQUIREMENTS]]
         if not commands:
             self.on_event('setup', {'error': 'Install "uv" or Python 3.10–3.12 first.'})

@@ -117,7 +117,7 @@ def separate(audio, workdir):
     mean, std = reference.mean(), reference.std()
     if not torch.isfinite(std) or std.item() < 1e-6:
         raise ValueError('The recording is silent')
-    emit('Separating vocals (CPU, a few minutes)', .08)
+    emit('Separating vocals (first time for this song: about 5–15 minutes on CPU)', .08)
     with torch.inference_mode():
         stems = apply_model(model, ((wav - mean) / std)[None], device='cpu', shifts=0,
                             split=True, overlap=.25, progress=False, num_workers=0)[0]

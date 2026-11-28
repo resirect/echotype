@@ -223,8 +223,18 @@ def save_library(metadata, text, root=None):
     key = recording_key(metadata)
     old = locate_library(metadata, root)
     path = library_path(key, metadata, root)
+    if old and old != path and not artist_text(metadata) and ' - ' in old.parent.name:
+        # A player that only knows the file name (mpv, untagged files) found
+        # lyrics filed as "Artist - Title": keep that name, so players without
+        # a local file (Spotify, browsers) still find them by artist and title.
+        # This player finds them again through the audio index.
+        path = old
     if old and old != path:
         old.unlink(missing_ok=True)
+        try:
+            old.parent.rmdir()  # only succeeds when the folder is now empty
+        except OSError:
+            pass
     elif path.exists():
         # Keep the previous version so a bad automatic result can be undone.
         history = data_dir() / 'history' / key[:12]

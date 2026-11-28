@@ -319,3 +319,20 @@ def test_aligner_repairs_unsure_line_in_a_block():
     # A block answer far from the line's stamp is still refused.
     output, report = worker.align_lines(rows, audio, audio, _FakeAligner(truth, hard=1, block_offset=3.0))
     assert report['kept'] == 1 and not [o for o in output if o[1] == 'three four'][0][2]
+
+
+def test_untagged_player_keeps_artist_title_name(tmp_path):
+    song = tmp_path / 'Song [abc].mp3'
+    song.write_bytes(b'not really audio')
+    tagged = dict(META, **{'xesam:url': song.as_uri()})
+    untagged = {'xesam:title': song.name, 'mpris:length': META['mpris:length'], 'xesam:url': song.as_uri()}
+    first = store.save_library(tagged, '[00:01.00]one\n')
+    second = store.save_library(untagged, '[00:01.00]one, word-timed\n')
+    assert second == first and first.parent.name == 'A - Song'
+    assert store.locate_library(untagged) == first
+    streaming = {k: v for k, v in META.items() if k != 'xesam:url'}
+    assert store.read_library(streaming) == '[00:01.00]one, word-timed\n'
+    # A properly tagged player still renames, and leaves no empty folder behind.
+    retitled = dict(tagged, **{'xesam:title': 'Song (Remastered)'})
+    third = store.save_library(retitled, 'three')
+    assert third.parent.name == 'A - Song (Remastered)' and not first.parent.exists()

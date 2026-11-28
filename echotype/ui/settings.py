@@ -177,7 +177,7 @@ class SettingsPanel(Adw.Bin):
         align = Adw.PreferencesGroup(
             title='Word alignment',
             description='When only line timing exists, EchoType separates the vocals and aligns every word '
-                        'on this computer, once per song (a few minutes on CPU, at low priority). Nothing is uploaded.')
+                        'on this computer, once per song (5–15 minutes the first time on CPU, at low priority). Nothing is uploaded.')
         self.pack_row = Adw.ActionRow(title='Alignment pack')
         self.pack_button = Gtk.Button(label='Install', valign=Gtk.Align.CENTER)
         self.pack_button.connect('clicked', self.install_pack)
