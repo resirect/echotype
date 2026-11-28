@@ -150,6 +150,7 @@ def test_phrase_lines_break_at_pauses_not_scraps():
 
 
 def test_wallpaper_players_skipped(tmp_path):
+    pytest.importorskip('gi')
     from echotype.player import is_wallpaper_process
 
     def proc(pid, comm, parent):
@@ -253,6 +254,7 @@ def test_sync_rejects_seek_during_listen():
 
 
 def test_player_correction():
+    pytest.importorskip('gi')
     from echotype.player import Player
     p = Player('org.mpris.MediaPlayer2.x')
     p.set_anchor(10.0)
