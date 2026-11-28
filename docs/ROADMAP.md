@@ -38,7 +38,7 @@ Status of the 2.0 rebuild.
 
 ## Next
 1. Publish: AUR package (needs an AUR account) and a Flathub submission (manifest with a
-   `git` source pinned to the v2.0.0 tag).
+   `git` source pinned to the latest tag).
 2. Still untested inside the Flatpak sandbox: installing the 1.5 GB alignment pack and the
    sync check.
 3. Try the sync check with more players (VLC, Rhythmbox, Strawberry).

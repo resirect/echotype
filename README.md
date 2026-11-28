@@ -31,12 +31,13 @@ its icon.
 
 ### Option 1: Flatpak
 
-**The easy way:** download `EchoType-2.0.0.flatpak` from the
-[latest release](https://github.com/resirect/echotype/releases/latest) and
+**The easy way:** download
+[EchoType.flatpak](https://github.com/resirect/echotype/releases/latest/download/EchoType.flatpak)
+from the [latest release](https://github.com/resirect/echotype/releases/latest) and
 open it with your software centre (GNOME Software, KDE Discover), or run:
 
 ```sh
-flatpak install --user EchoType-2.0.0.flatpak
+flatpak install --user EchoType.flatpak
 ```
 
 The first time, it also downloads the GNOME runtime from Flathub. You need
