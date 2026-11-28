@@ -334,4 +334,10 @@ python data/icons/make_icons.py   # redraw the icons
 - Transcription: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT).
 - Lyrics: [LRCLIB](https://lrclib.net).
 
-MIT licence.
+## Licence
+
+EchoType's code is in the **public domain** ([CC0 1.0](LICENSE)): use, change,
+sell or share it however you like, no credit needed. The caption font keeps its
+own [SIL Open Font Licence](echotype/data/fonts/OFL.txt), since it is based on
+Tektur; that also lets anyone use and share it freely. The alignment pack
+downloads models and tools that keep their own licences (listed above).

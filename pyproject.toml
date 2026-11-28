@@ -7,7 +7,7 @@ name = "echotype"
 dynamic = ["version"]
 description = "Live, word-synced lyrics for any Linux music player (MPRIS)"
 readme = "README.md"
-license = "MIT"
+license = "CC0-1.0 AND OFL-1.1"
 license-files = ["LICENSE", "echotype/data/fonts/OFL.txt"]
 requires-python = ">=3.10"
 # GTK4, libadwaita, PyGObject and pycairo come from the distribution (see README);

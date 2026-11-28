@@ -4,7 +4,7 @@
   <name>EchoType</name>
   <summary>Live, word-synced lyrics for any music player</summary>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>MIT</project_license>
+  <project_license>CC0-1.0 AND OFL-1.1</project_license>
   <description>
     <p>EchoType shows the lyrics of whatever you are playing as a few big words at a
       time, lighting up each word as it is sung. Keep it on a second screen, in a corner,
@@ -42,9 +42,10 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="2.0.1" date="2026-11-28">
+    <release version="2.0.2" date="2026-11-28">
       <description>
-        <p>New screenshots, taken with a real song playing.</p>
+        <p>New screenshots, taken with a real song playing. The code is now in the
+          public domain (CC0 1.0).</p>
       </description>
     </release>
     <release version="2.0.0" date="2026-11-28">
