@@ -6,10 +6,34 @@
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
   <description>
-    <p>EchoType shows the lyrics of whatever is playing as a few large words at a time,
-      timed to the voice. It follows any MPRIS player and, when only line-timed lyrics
-      exist, aligns every word to the vocals on your own computer.</p>
+    <p>EchoType shows the lyrics of whatever you are playing as a few big words at a
+      time, lighting up each word as it is sung. Keep it on a second screen, in a corner,
+      or capture it for streams and videos.</p>
+    <ul>
+      <li>Works with Spotify, VLC, mpv, Audacious, Rhythmbox, browsers and most other players</li>
+      <li>Finds lyrics automatically, or load your own</li>
+      <li>Optionally times every word to the singer's voice, on your own computer</li>
+      <li>Corrects players that report their position early or late</li>
+      <li>Colours from the album cover, your wallpaper or your accent colour</li>
+      <li>Fix any line by tapping along with the song</li>
+    </ul>
+    <p>Your music is never uploaded: only the title, artist, album and length are sent
+      to lyric services.</p>
   </description>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Lyrics, a few big words at a time</caption>
+      <image>https://raw.githubusercontent.com/resirect/echotype/v2.0.0/data/screenshots/1-captions.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings open beside the lyrics</caption>
+      <image>https://raw.githubusercontent.com/resirect/echotype/v2.0.0/data/screenshots/2-settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>A vertical window for phone videos</caption>
+      <image>https://raw.githubusercontent.com/resirect/echotype/v2.0.0/data/screenshots/3-vertical.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/resirect/echotype</url>
   <url type="bugtracker">https://github.com/resirect/echotype/issues</url>
   <developer id="io.github.resirect">
@@ -18,6 +42,11 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="2.0.0" date="2026-11-27"/>
+    <release version="2.0.0" date="2026-11-28">
+      <description>
+        <p>A rebuild: any music player, word timing on your own computer, a sync check
+          against the speakers, and settings, library and timing fixes inside the window.</p>
+      </description>
+    </release>
   </releases>
 </component>

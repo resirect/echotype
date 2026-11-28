@@ -2,6 +2,8 @@
 
 **Live, word-synced lyrics for whatever you're playing.**
 
+![EchoType showing lyrics a few big words at a time](data/screenshots/1-captions.png)
+
 EchoType opens a window that shows the lyrics of the current song a few big
 words at a time, lighting up each word as it is sung. It works with almost any
 music player on Linux, so you don't have to change how you listen. Put it on a

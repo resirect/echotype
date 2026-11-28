@@ -2,7 +2,7 @@
 
 Status of the 2.0 rebuild.
 
-## Done (2.0.0.dev0)
+## Done (2.0.0)
 - GTK4/libadwaita window, same caption look as 1.x, settings on `Tab`.
 - Any MPRIS player: discovery, follow-the-playing-one, pinning, interpolated position,
   Seeked handling, stuck-position fallback (Spotify), playerctld proxy ignored.
@@ -12,7 +12,7 @@ Status of the 2.0 rebuild.
   with neighbour context, confidence gate, first-word retry, untrusted-tail re-estimate.
 - XDG paths, pyproject, desktop file, AppStream metainfo, install.sh, CI for pure-Python tests.
 
-## Done (2.0.0.dev0, continued)
+## Done (2.0.0, continued)
 - Streamed tracks: records `<default sink>.monitor` (GStreamer pulsesrc, parec fallback), places
   chunks on the song timeline from the player position, aligns after the song. Stream vs file
   timing: median +8 ms.
@@ -37,11 +37,10 @@ Status of the 2.0 rebuild.
   A 6 -> 4, B 3 -> 0; a third song 30 -> 36 of 37 lines aligned. Costs ~+50% align time.
 
 ## Next
-1. Before publishing (APP_ID/HOMEPAGE now set to resirect): set the Flatpak git source,
-   PKGBUILD `url`/maintainer/checksum and `__version__ = '2.0.0'`; add screenshots to metainfo.
-2. Flatpak builds and runs (2026-11-28); still untested: installing the 1.5 GB pack inside the
-   sandbox, and the sync check inside the sandbox. Rebuild it before release (it predates the
-   sync check and the panel changes).
+1. Publish: AUR package (needs an AUR account) and a Flathub submission (manifest with a
+   `git` source pinned to the v2.0.0 tag).
+2. Still untested inside the Flatpak sandbox: installing the 1.5 GB alignment pack and the
+   sync check.
 3. Try the sync check with more players (VLC, Rhythmbox, Strawberry).
 4. Spanish/French/German/Italian aligners (Apache-licensed XLSR fine-tunes exist; needs evaluation).
 
