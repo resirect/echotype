@@ -37,6 +37,9 @@ jobs:
             git --work-tree=site checkout FETCH_HEAD -- . && git reset -q
           fi
           [ -d site/repo ] || ostree init --mode=archive-z2 --repo=site/repo
+          # git does not keep empty folders, but ostree needs these to exist
+          mkdir -p site/repo/refs/heads site/repo/refs/remotes site/repo/refs/mirrors \
+            site/repo/objects site/repo/tmp/cache site/repo/state site/repo/extensions
       - name: Build and sign
         run: |
           flatpak-builder --user --force-clean --disable-rofiles-fuse \
