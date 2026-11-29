@@ -2,8 +2,10 @@
 
 Some players report the position of audio they have *queued*, not what is
 coming out of the speakers. Audacious on PipeWire, for example, reports about
-1.2 s ahead right after resuming and about 0.3 s behind after a seek, which
-puts the captions visibly out of sync.
+1.2 s ahead right after resuming. Its MP3 seeking is also inexact: after a
+seek it reports the requested position while playing from up to ~3.5 s
+earlier (a fixed error per target, depending on the file), which puts the
+captions visibly out of sync.
 
 For a song that is a local file, a check records a few seconds of the
 system output (the default sink's monitor, kept in memory only and thrown
@@ -27,6 +29,7 @@ FRAME_SECONDS = .01
 FRAME = int(RATE * FRAME_SECONDS)
 LISTEN = 4.0          # seconds recorded per check
 SEARCH = 3.0          # largest correction looked for, either way
+SEEK_SEARCH = 6.0     # after a seek: MP3 seeking can land seconds before the target
 MIN_SCORE = .45       # envelope stage: normalised correlation of the shortlist
 MIN_MARGIN = 1.15     # envelope stage: best peak vs best peak elsewhere (> 0.1 s away)
 CANDIDATES = 6        # envelope peaks checked against the waveform
@@ -82,7 +85,7 @@ def best_shift(recorded, reported, reference, reference_start):
     return (best - steps) * FRAME_SECONDS, scores[best], margin
 
 
-def envelope_peaks(recorded, reported, reference, reference_start, count=CANDIDATES):
+def envelope_peaks(recorded, reported, reference, reference_start, count=CANDIDATES, search=SEARCH):
     """The ``count`` best local maxima of the envelope match, as shifts."""
     n = len(recorded)
     if n < 50:
@@ -92,7 +95,7 @@ def envelope_peaks(recorded, reported, reference, reference_start, count=CANDIDA
     rec_norm = math.sqrt(sum(v * v for v in rec))
     if rec_norm < 1e-6:
         return []
-    steps = int(SEARCH / FRAME_SECONDS)
+    steps = int(search / FRAME_SECONDS)
     base = [int(round((r - reference_start) / FRAME_SECONDS)) for r in reported]
     scores = {}
     for k in range(-steps, steps + 1):
@@ -320,9 +323,10 @@ def stamped_frames(chunks):
     return samples, reported, skip
 
 
-def measure(position, audio, cancelled=lambda: False):
+def measure(position, audio, cancelled=lambda: False, search=SEARCH):
     """Blocking (run in a thread). Returns the correction in seconds, or None.
-    ``position`` -> (reported seconds, playing)."""
+    ``position`` -> (reported seconds, playing); ``search`` is the largest
+    correction looked for, either way."""
     listener = Listener(position)
     if not listener.start():
         return None
@@ -343,13 +347,13 @@ def measure(position, audio, cancelled=lambda: False):
     recorded = recorded[:len(reported)]
     if len(recorded) < 100:
         return None
-    start = reported[0] - SEARCH - .5
-    length = reported[-1] - reported[0] + 2 * SEARCH + 1.0
+    start = reported[0] - search - .5
+    length = reported[-1] - reported[0] + 2 * search + 1.0
     reference = decode_segment(audio, start, length)
     if not reference or len(reference) < RATE:
         return None
     start = max(0.0, start)
-    candidates = envelope_peaks(recorded, reported, onset_envelope(reference), start)
+    candidates = envelope_peaks(recorded, reported, onset_envelope(reference), start, search=search)
     frame_stamps = stamped[1]
 
     def stamp(i):

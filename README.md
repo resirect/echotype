@@ -27,7 +27,7 @@ its icon.
 | Needs extra system packages | no, everything comes bundled | yes, a few standard ones |
 | Music it can see | your **Music** and **Downloads** folders | everywhere |
 | Download size | large (the GNOME runtime, the first time) | small |
-| Updates | automatic, with your other Flatpak apps | `git pull` and run the script again |
+| Updates | EchoType tells you and installs them in one click | EchoType tells you; `git pull` and run the script again |
 | Best for | most people | music stored outside those folders, or trying the newest changes |
 
 ### Option 1: Flatpak
@@ -41,7 +41,8 @@ terminal:
 flatpak install --user https://resirect.github.io/echotype/echotype.flatpakref
 ```
 
-Updates then arrive together with your other Flatpak apps. The first time, it
+When a new version is out, EchoType shows a note with an **Update** button
+(it also arrives with your other Flatpak updates). The first time, it
 also downloads the GNOME runtime from Flathub. You need Flatpak itself, which
 most systems already have (otherwise see
 [flatpak.org/setup](https://flatpak.org/setup/)).
@@ -131,7 +132,7 @@ song itself:
    This is a one-time download of about 1.5 GB.
 2. From then on, every song with a music file on your computer is timed
    word by word the first time you play it. It runs in the background and
-   takes about 5–15 minutes per song on a typical computer (the lyrics show
+   takes a few minutes per song, longer on slower computers (the lyrics show
    line by line meanwhile). The result is saved, so each song only needs it
    once.
 
@@ -219,6 +220,9 @@ there too.
   thrown away immediately.
 - Downloads (the alignment pack and language models) only happen when you
   ask for them.
+- About once a day EchoType asks GitHub for the latest version number, so it
+  can tell you when an update is out. Nothing about you or your music is
+  sent; you can turn it off in Tab → Lyrics → **Check for updates**.
 
 ---
 

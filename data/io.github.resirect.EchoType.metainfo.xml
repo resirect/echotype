@@ -42,6 +42,17 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.0.4" date="2026-11-29">
+      <description>
+        <ul>
+          <li>EchoType tells you when a new version is out; Flatpak installs update in one click</li>
+          <li>A welcome screen explains how to start and sets up word timing in one click</li>
+          <li>Word timing is about a third faster</li>
+          <li>Lyrics stay in sync after seeking in players whose MP3 seeking is inexact</li>
+          <li>Replacing lyrics always keeps a copy that Undo can restore</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.3" date="2026-11-28">
       <description>
         <p>Fixes:</p>

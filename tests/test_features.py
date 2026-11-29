@@ -336,3 +336,76 @@ def test_untagged_player_keeps_artist_title_name(tmp_path):
     retitled = dict(tagged, **{'xesam:title': 'Song (Remastered)'})
     third = store.save_library(retitled, 'three')
     assert third.parent.name == 'A - Song (Remastered)' and not first.parent.exists()
+
+
+def test_replacing_lyrics_under_a_new_name_keeps_an_undo_copy(tmp_path):
+    song = tmp_path / 'Song [abc].mp3'
+    song.write_bytes(b'not really audio')
+    tagged = dict(META, **{'xesam:url': song.as_uri()})
+    hand = '[tool: EchoType 1.4]\n[00:01.00]<00:01.00>hand <00:01.50>timed\n'
+    first = store.save_library(tagged, hand)
+    # Another player (other metadata) re-aligns the song and saves the result.
+    retitled = dict(tagged, **{'xesam:title': 'Song (Remastered)'})
+    second = store.save_library(retitled, '[00:01.00]<00:01.30>machine <00:01.80>timed\n')
+    assert second != first and not first.exists()
+    assert store.undo_library(retitled) == hand
+    assert store.locate_library(retitled).read_text() == hand
+    assert len(store.library_entries()) == 1
+
+
+def test_sync_finds_inexact_mp3_seek_beyond_three_seconds():
+    # Audacious reports the seek target but plays from ~3.2 s earlier.
+    import array
+    import random
+    from echotype import sync
+    rnd, rate = random.Random(7), sync.RATE
+    song = [0] * (20 * rate)
+    t = 0
+    while t < len(song) - rate:
+        t += int(rnd.uniform(.12, .45) * rate)
+        for i in range(int(.08 * rate)):
+            song[t + i] = int(rnd.uniform(-1, 1) * 12000)
+    true, heard_start = 3.25, 8.0
+    heard = song[int(heard_start * rate):int((heard_start + 4) * rate)]
+    chunks, size = [], sync.FRAME * 4
+    for k in range(0, len(heard), size):
+        end_heard = heard_start + (k + len(heard[k:k + size])) / rate
+        chunks.append((end_heard + true, True, array.array('h', heard[k:k + size]).tobytes()))
+    samples, reported, skip = sync.stamped_frames(chunks)
+    rec = sync.onset_envelope(samples)[skip:]
+    reported = reported[skip:skip + len(rec)]
+    rec = rec[:len(reported)]
+    start = reported[0] - sync.SEEK_SEARCH - .5
+    reference = sync.onset_envelope(song[int(start * rate):])
+    assert all(abs(c - true) > .05 for c in sync.envelope_peaks(rec, reported, reference, start))
+    found = sync.envelope_peaks(rec, reported, reference, start, search=sync.SEEK_SEARCH)
+    assert abs(found[0] - true) <= .02, found
+
+
+def test_update_notice_depends_on_version_install_and_dismissal():
+    from echotype import updates
+    assert updates.newer('2.0.10', '2.0.9') and updates.newer('v2.1.0', '2.0.4')
+    assert not updates.newer('2.0.4', '2.0.4') and not updates.newer('', '2.0.4')
+    settings = store.Settings()
+    checker = updates.UpdateChecker(settings, lambda: None)
+    checker.started = True
+    assert checker.notice() is None                     # nothing newer known
+    checker.latest = {'version': '9.0.0', 'url': 'https://example.invalid/r'}
+    for kind, words in (('package', 'package manager'), ('source', 'install.sh'),
+                        ('checkout', 'git pull'), ('flatpak', 'EchoType.flatpak')):
+        checker.kind = kind
+        notice = checker.notice()
+        assert notice['action'] == 'open' and words in notice['text'] and '9.0.0' in notice['text']
+    checker.portal = 'available'                        # the Flatpak repository has it
+    assert checker.notice()['action'] == 'update'
+    checker.portal = 'installed'
+    assert checker.notice()['action'] == 'restart'
+    checker.portal = 'failed'                           # desktop could not ask "Update EchoType?"
+    assert checker.notice()['action'] == 'copy' and 'flatpak update' in checker.notice()['command']
+    checker.portal = None
+    settings['update_dismissed'] = '9.0.0'
+    assert checker.notice() is None                     # closed until the next version
+    checker.latest = {'version': '9.0.1', 'url': 'u'}
+    assert checker.notice() is not None
+    checker._fetched({'version': '0.1', 'url': 'u'})     # GitHub says nothing newer
+    assert checker.notice() is None and settings['update_checked'] > 0

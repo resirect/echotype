@@ -10,8 +10,8 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from .. import capture, captions, colors, lrc, providers, store, sync  # noqa: E402
-from ..align.manager import AlignManager  # noqa: E402
+from .. import capture, captions, colors, lrc, providers, store, sync, updates  # noqa: E402
+from ..align.manager import AlignManager, pack_python  # noqa: E402
 from ..player import PlayerWatcher  # noqa: E402
 from . import render  # noqa: E402
 
@@ -23,6 +23,15 @@ window.echotype, window.echotype > * { background: transparent; }
 .echotype-settings row > box.header { min-height: 42px; }
 .echotype-settings row.spin spinbutton > button { min-height: 26px; min-width: 26px; padding: 0; }
 .echotype-settings headerbar { min-height: 42px; }
+/* first-run welcome, shown over the empty caption area */
+.echotype-welcome { margin: 24px; }
+.echotype-welcome .welcome-title { font-family: "EchoType Display"; font-size: 56px; letter-spacing: 2px; }
+.echotype-welcome .welcome-text { font-size: 16px; opacity: .85; }
+.echotype-welcome .welcome-card { background: alpha(white, .07); border-radius: 14px; padding: 16px 20px; }
+.echotype-welcome .welcome-hints { font-size: 13px; opacity: .55; }
+.update-notice { background: alpha(#1e1e24, .92); border-radius: 12px; padding: 8px 8px 8px 16px;
+                 margin: 12px; box-shadow: 0 2px 10px alpha(black, .35); }
+.update-notice label { font-size: 14px; }
 '''
 
 
@@ -74,7 +83,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.area = Gtk.DrawingArea()
         self.area.set_draw_func(self.draw)
         # Settings slide in over the captions instead of opening a window.
-        self.split = Adw.OverlaySplitView(content=self.area, sidebar_position=Gtk.PackType.END,
+        self.overlay = Gtk.Overlay(child=self.area)
+        self.welcome = None  # first-run guide, see update_welcome()
+        self.split = Adw.OverlaySplitView(content=self.overlay, sidebar_position=Gtk.PackType.END,
                                           collapsed=True, show_sidebar=False,
                                           min_sidebar_width=340, max_sidebar_width=420,
                                           sidebar_width_fraction=.45, pin_sidebar=True)
@@ -119,6 +130,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.area.add_tick_callback(self.tick)
         self.refresh_color()
         GLib.timeout_add_seconds(20, self._color_timer)
+        self.update_box = None
+        self.updates = updates.UpdateChecker(settings, self.show_update)
+        if not demo:
+            # A little after start, so it never delays the first lyrics.
+            GLib.timeout_add_seconds(8, lambda: (self.updates.start(), False)[1])
 
     # --- player ---------------------------------------------------------------
     @property
@@ -151,7 +167,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.settings_window.refresh_players()
 
     # --- sync check (sync.py) -------------------------------------------------
-    def schedule_sync(self, again=False):
+    def schedule_sync(self, again=False, retries=2, delay=1200):
         player, song = self.player, self.song
         if (self.demo or not self.settings['sync_check'] or not player or not player.playing
                 or not player.sync_event or not song or not song.audio):
@@ -159,9 +175,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         event, player.sync_event = player.sync_event, None
         token = self.sync_token = object()
         # Let the player settle (buffers refill after a seek or resume).
-        GLib.timeout_add(1200, self._start_sync, token, player, song, event, again)
+        GLib.timeout_add(delay, self._start_sync, token, player, song, event, again, retries)
 
-    def _start_sync(self, token, player, song, event, again):
+    def _start_sync(self, token, player, song, event, again, retries):
         if token is not self.sync_token or self.player is not player or self.song is not song \
                 or not player.playing:
             return False
@@ -169,15 +185,21 @@ class CaptionWindow(Gtk.ApplicationWindow):
         def work():
             try:
                 correction = sync.measure(lambda: (player.raw_position(), player.playing), song.audio,
-                                          lambda: token is not self.sync_token)
+                                          lambda: token is not self.sync_token,
+                                          sync.SEEK_SEARCH if event == 'seek' else sync.SEARCH)
             except Exception:  # noqa: BLE001 - never let a check break playback
                 correction = None
-            GLib.idle_add(self._sync_done, token, player, song, event, again, correction)
+            GLib.idle_add(self._sync_done, token, player, song, event, again, retries, correction)
         threading.Thread(target=work, daemon=True).start()
         return False
 
-    def _sync_done(self, token, player, song, event, again, correction):
+    def _sync_done(self, token, player, song, event, again, retries, correction):
         if token is not self.sync_token or self.song is not song:
+            return False
+        if correction is None and retries and self.player is player and player.sync_event is None:
+            # Nothing usable heard (a quiet bar, a pause): listen again shortly.
+            player.sync_event = event
+            self.schedule_sync(again, retries - 1, delay=300)
             return False
         if correction is not None:
             player.correction = correction
@@ -368,6 +390,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                     self.maybe_align(song, pending[2])
             if self.settings_window:
                 self.settings_window.on_setup_event(payload)
+            if self.welcome:
+                self.welcome_setup(payload)
         elif kind == 'progress':
             if song and payload['key'] == song.key and payload.get('progress') is not None:
                 self.align_status = '%s %d%%' % (payload['stage'].lower(), payload['progress'] * 100)
@@ -403,7 +427,68 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if self.split.get_collapsed() != collapsed:
             self.split.set_collapsed(collapsed)
         self.update()
+        self.update_welcome()
         return GLib.SOURCE_CONTINUE
+
+    # --- first run ------------------------------------------------------------
+    def update_welcome(self):
+        """Explain what to do until the first song ever plays."""
+        if self.song and not self.demo and not self.settings['welcomed']:
+            self.settings.set('welcomed', True)
+        want = not self.demo and not self.song and not self.settings['welcomed']
+        if want and not self.welcome:
+            self.welcome = self.build_welcome()
+            self.overlay.add_overlay(self.welcome)
+        elif not want and self.welcome:
+            self.overlay.remove_overlay(self.welcome)
+            self.welcome = None
+
+    def build_welcome(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, halign=Gtk.Align.CENTER,
+                      valign=Gtk.Align.CENTER, css_classes=['echotype-welcome'])
+        box.append(Gtk.Label(label='ECHOTYPE', css_classes=['welcome-title']))
+        box.append(Gtk.Label(label='Play a song in any music player.\nIts lyrics appear here, a few big words at a time.',
+                             justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=60,
+                             css_classes=['welcome-text']))
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER,
+                       css_classes=['welcome-card'])
+        self.welcome_note = Gtk.Label(
+            label='Want every word to light up exactly when it is sung? Word timing runs on '
+                  'this computer and needs a one-time 1.5 GB download.',
+            justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=52)
+        card.append(self.welcome_note)
+        self.welcome_button = Gtk.Button(label='Set up word timing', halign=Gtk.Align.CENTER,
+                                         css_classes=['suggested-action', 'pill'])
+        self.welcome_button.connect('clicked', self.welcome_install)
+        card.append(self.welcome_button)
+        card.set_visible(not pack_python(self.settings))
+        box.append(card)
+        box.append(Gtk.Label(label='Tab  settings   ·   B  lyrics library   ·   F  fullscreen   ·   Q  quit',
+                             css_classes=['welcome-hints']))
+        return box
+
+    def welcome_install(self, button):
+        button.set_sensitive(False)
+        self.welcome_note.set_label('Starting the download…')
+        self.aligner.install()
+
+    def welcome_setup(self, payload):
+        """Show alignment pack setup progress in the welcome card."""
+        if payload.get('error'):
+            self.welcome_note.set_label('Setup failed: %s' % payload['error'])
+            self.welcome_button.set_label('Try again')
+            self.welcome_button.set_sensitive(True)
+        elif payload.get('stage'):
+            self.welcome_note.set_label('Setting up word timing, step %d of %d:\n%s…'
+                                        % (payload['step'], payload['steps'], payload['stage']))
+        elif payload.get('done'):
+            self.welcome_note.set_label('Word timing is ready. Songs are timed automatically the first '
+                                        'time you play them, in the background (a few minutes each).')
+            self.welcome_button.set_visible(False)
+        elif payload.get('checked'):
+            self.welcome_note.set_label('The download finished, but word timing does not start. '
+                                        'Open settings (Tab) → Timing to reinstall it.')
+            self.welcome_button.set_visible(False)
 
     def update(self, immediate=False):
         song = self.song
@@ -452,8 +537,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
             render.draw_caption(cr, width, height, '(MUSIC)', s['font'], s['text_scale'] * s['music_scale'],
                                 s['letter_width'], .85, .5, 0.0, color)
         elif not song:
-            message = 'Play something in any MPRIS music player' if not self.player else 'Waiting for track info'
-            render.draw_small(cr, width, height * .5, message, 15, color, .6)
+            if not self.welcome:
+                message = 'Play a song in any music player' if not self.player else 'Waiting for track info'
+                render.draw_small(cr, width, height * .5, message, 15, color, .6)
         elif not song.text:
             render.draw_small(cr, width, height * .5, song.status, 15, color, .6)
         if song and s['show_progress']:
@@ -565,12 +651,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
     # --- side panels (settings, fix timing, library): one at a time ------------
     PANELS = {'settings': 'settings_window', 'fix': 'fix_window', 'library': 'library_window'}
 
-    def open_panel(self, kind):
+    def open_panel(self, kind, page=None):
         for attr in self.PANELS.values():
             setattr(self, attr, None)
         if kind == 'settings':
             from .settings import SettingsPanel
-            panel = SettingsPanel(self)  # fresh each time: shows values changed by keys
+            panel = SettingsPanel(self, page)  # fresh each time: shows values changed by keys
         elif kind == 'fix':
             from .fix import FixPanel
             panel = FixPanel(self, self.song)
@@ -739,6 +825,74 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if song is self.song:
                 self.use_lyrics(song, text, 'file ' + path.name)
         dialog.open(self, None, chosen)
+
+    # --- updates --------------------------------------------------------------
+    def show_update(self):
+        notice = self.updates.notice()
+        if self.update_box:
+            self.overlay.remove_overlay(self.update_box)
+            self.update_box = None
+        if not notice:
+            return
+        box = Gtk.Box(spacing=8, halign=Gtk.Align.CENTER, valign=Gtk.Align.START,
+                      css_classes=['update-notice'])
+        label = Gtk.Label(label=notice['text'], wrap=True, xalign=0,
+                          width_chars=min(len(notice['text']), 40), max_width_chars=60)
+        box.append(label)
+        labels = {'update': 'Update', 'restart': 'Restart', 'open': 'What\'s new', 'copy': 'Copy command'}
+        if notice['action']:
+            button = Gtk.Button(label=labels[notice['action']], valign=Gtk.Align.CENTER,
+                                css_classes=['pill', 'suggested-action'] if notice['action'] != 'open'
+                                else ['pill'])
+            button.connect('clicked', self.update_clicked, notice)
+            box.append(button)
+        if notice['action'] == 'update':
+            more = Gtk.Button(label='What\'s new', valign=Gtk.Align.CENTER, css_classes=['flat'])
+            more.connect('clicked', self.update_clicked, dict(notice, action='open'))
+            box.append(more)
+        if not notice.get('busy'):
+            close = Gtk.Button(icon_name='window-close-symbolic', valign=Gtk.Align.CENTER,
+                               css_classes=['flat', 'circular'], tooltip_text='Hide until the next version')
+            close.connect('clicked', self.update_dismissed, notice)
+            box.append(close)
+        self.update_box = box
+        self.overlay.add_overlay(box)
+        self.notify_update(notice)
+
+    def notify_update(self, notice):
+        """One desktop notification per version, for when EchoType sits behind other windows."""
+        if notice['action'] not in ('update', 'open') or notice['version'] == self.settings['update_notified']:
+            return
+        self.settings.set('update_notified', notice['version'])
+        message = Gio.Notification.new('EchoType update')
+        message.set_body(notice['text'])
+        try:
+            self.get_application().send_notification('update', message)
+        except GLib.Error:
+            pass
+
+    def update_clicked(self, button, notice):
+        action = notice['action']
+        if action == 'open':
+            Gtk.UriLauncher.new(notice['url']).launch(self, None, None)
+        elif action == 'update':
+            self.updates.install()
+        elif action == 'copy':
+            self.get_clipboard().set(notice['command'])
+            button.set_label('Copied')
+        elif action == 'restart':
+            if self.updates.restart():
+                self.close()
+
+    def update_dismissed(self, button, notice):
+        self.settings.set('update_dismissed', notice['version'])
+        self.show_update()
+
+    def updates_toggled(self, enabled):
+        if enabled:
+            self.updates.start()
+        else:
+            self.updates.stop()
 
     def on_close(self, *args):
         self.finish_capture(submit=False)

@@ -5,7 +5,7 @@ import gi
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from .. import capture, colors, store  # noqa: E402
+from .. import __version__, capture, colors, store  # noqa: E402
 from ..align.manager import pack_python  # noqa: E402
 
 
@@ -23,7 +23,7 @@ def _rgba(color):
 
 
 class SettingsPanel(Adw.Bin):
-    def __init__(self, main):
+    def __init__(self, main, page=None):
         super().__init__()
         self.main = main
         self.s = main.settings
@@ -44,6 +44,8 @@ class SettingsPanel(Adw.Bin):
         stack.add_titled_with_icon(self.display_page(), 'display', 'Display', 'video-display-symbolic')
         stack.add_titled_with_icon(self.timing_page(), 'timing', 'Timing', 'preferences-system-time-symbolic')
         stack.add_titled_with_icon(self.sources_page(), 'sources', 'Lyrics', 'audio-x-generic-symbolic')
+        if page:
+            stack.set_visible_child_name(page)
         self.update_color_rows()
 
     # --- helpers ------------------------------------------------------------
@@ -177,7 +179,7 @@ class SettingsPanel(Adw.Bin):
         align = Adw.PreferencesGroup(
             title='Word alignment',
             description='When only line timing exists, EchoType separates the vocals and aligns every word '
-                        'on this computer, once per song (5–15 minutes the first time on CPU, at low priority). Nothing is uploaded.')
+                        'on this computer, once per song (a few minutes the first time, at low priority). Nothing is uploaded.')
         self.pack_row = Adw.ActionRow(title='Alignment pack')
         self.pack_button = Gtk.Button(label='Install', valign=Gtk.Align.CENTER)
         self.pack_button.connect('clicked', self.install_pack)
@@ -247,6 +249,13 @@ class SettingsPanel(Adw.Bin):
             Gio.File.new_for_path(str(store.library_dir()))).launch(self.main, None, None))
         files.add(folder)
         page.add(files)
+        about = Adw.PreferencesGroup(title='EchoType ' + __version__)
+        about.add(self.switch(
+            'Check for updates', 'check_updates',
+            'Shows a note when a new version is out. Asks GitHub for the latest version number '
+            'about once a day; Flatpak installs also use Flatpak\'s own update check.',
+            after=self.main.updates_toggled))
+        page.add(about)
         if self.main.song:
             info = Adw.PreferencesGroup(title='Now playing')
             row = Adw.ActionRow(title=store.song_label(self.main.song.metadata),

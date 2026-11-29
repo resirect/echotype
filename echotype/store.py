@@ -65,6 +65,12 @@ DEFAULTS = {
     'color_style': 'balanced',
     'wallpaper_image': '',         # chosen image; '' = detect the desktop wallpaper
     'size_preset': '',
+    'welcomed': False,             # first song has played; the welcome guide is no longer shown
+    'check_updates': True,         # tell when a new version is out (Flatpak portal / GitHub)
+    'update_checked': 0.0,         # time of the last GitHub check
+    'update_latest': {},           # {'version', 'url'} found then
+    'update_dismissed': '',        # version whose notice was closed
+    'update_notified': '',         # version a desktop notification was sent for
 }
 
 
@@ -219,6 +225,13 @@ def read_library(metadata, root=None):
     return None
 
 
+def _keep_version(key, text):
+    history = data_dir() / 'history' / key[:12]
+    history.mkdir(parents=True, exist_ok=True)
+    stamp = len(list(history.glob('*.lrc')))
+    atomic_write(history / ('%03d.lrc' % stamp), text)
+
+
 def save_library(metadata, text, root=None):
     key = recording_key(metadata)
     old = locate_library(metadata, root)
@@ -229,18 +242,19 @@ def save_library(metadata, text, root=None):
         # a local file (Spotify, browsers) still find them by artist and title.
         # This player finds them again through the audio index.
         path = old
+    replaced = old if old and old.is_file() else (path if path.exists() else None)
+    if replaced:
+        # Keep the previous version so a bad automatic result can be undone,
+        # also when the lyrics move to a new name (another player's metadata).
+        previous = replaced.read_text(encoding='utf-8', errors='replace')
+        if previous != text:
+            _keep_version(key, previous)
     if old and old != path:
         old.unlink(missing_ok=True)
         try:
             old.parent.rmdir()  # only succeeds when the folder is now empty
         except OSError:
             pass
-    elif path.exists():
-        # Keep the previous version so a bad automatic result can be undone.
-        history = data_dir() / 'history' / key[:12]
-        history.mkdir(parents=True, exist_ok=True)
-        stamp = len(list(history.glob('*.lrc')))
-        atomic_write(history / ('%03d.lrc' % stamp), path.read_text(encoding='utf-8'))
     atomic_write(path, text)
     audio = _audio_id(metadata)
     if audio:
@@ -276,7 +290,7 @@ def undo_library(metadata, root=None):
     if not versions:
         return None
     text = versions[-1].read_text(encoding='utf-8')
-    atomic_write(library_path(key, metadata, root), text)
+    atomic_write(locate_library(metadata, root) or library_path(key, metadata, root), text)
     versions[-1].unlink()
     return text
 
