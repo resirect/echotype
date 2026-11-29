@@ -22,6 +22,6 @@ pkgbase = echotype
 	optdepends = libpulse: record streamed songs for alignment (parec fallback)
 	optdepends = xdg-desktop-portal: system accent colour
 	source = echotype-2.0.4.tar.gz::https://github.com/resirect/echotype/archive/refs/tags/v2.0.4.tar.gz
-	sha256sums = d06b601a746f297bfebefaebc58f66cd6100653d1042ee5428a29b0270f0762d
+	sha256sums = 5778e812bfd2ee2b18f5b981d32c1a7c7bc74b63ac8650b04ebf27ae4d3a73d8
 
 pkgname = echotype

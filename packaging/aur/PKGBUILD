@@ -14,7 +14,7 @@ optdepends=('uv: install the word-alignment pack (fetches its own Python 3.12)'
             'libpulse: record streamed songs for alignment (parec fallback)'
             'xdg-desktop-portal: system accent colour')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('d06b601a746f297bfebefaebc58f66cd6100653d1042ee5428a29b0270f0762d')
+sha256sums=('5778e812bfd2ee2b18f5b981d32c1a7c7bc74b63ac8650b04ebf27ae4d3a73d8')
 
 build() {
   cd "$pkgname-$pkgver"
