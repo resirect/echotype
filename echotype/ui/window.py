@@ -13,10 +13,10 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from .. import capture, captions, colors, lrc, providers, store, sync, updates  # noqa: E402
 from ..align.manager import AlignManager, pack_python  # noqa: E402
 from ..player import PlayerWatcher  # noqa: E402
-from . import render  # noqa: E402
+from . import render, widget  # noqa: E402
 
 CSS = b'''
-window.echotype, window.echotype > * { background: transparent; }
+window.echotype, window.echotype > *, window.echotype-widget { background: transparent; }
 /* settings panel: tighter than stock preferences so more fits in a caption-sized window */
 .echotype-settings preferencespage > scrolledwindow > viewport > clamp > box { margin: 10px 12px 16px; border-spacing: 14px; }
 .echotype-settings preferencesgroup > box > box.header { margin-bottom: 6px; }
@@ -98,6 +98,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.settings_window = None
         self.last_frame = None
         self.demo = demo
+        self.widget = None  # desktop widget window while in widget mode
         self.demo_start = time.monotonic()
         self.recorder = None
         self.fix_window = None
@@ -516,8 +517,48 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if frame != self.last_frame:
             self.last_frame = frame
             self.area.queue_draw()
+            if self.widget:
+                self.widget.area.queue_draw()
 
     # --- drawing --------------------------------------------------------------
+    def draw_words(self, cr, width, height, color, scale=None):
+        """The sung words or (MUSIC); False when there is neither. ``scale``
+        is the capital height as a share of ``height`` (default: the setting)."""
+        s, song = self.settings, self.song
+        scale = scale or s['text_scale']
+        if self.caption:
+            progress = self.fade.progress(time.monotonic(), s['motion_seconds'])
+            ease = progress * progress * (3 - 2 * progress)
+            render.draw_caption(cr, width, height, self.caption, s['font'], scale,
+                                s['letter_width'], .65 + .35 * ease, .5,
+                                s['motion_distance'] * (1 - progress) ** 3, color)
+            return True
+        if song and s['show_music'] and song.text and song.track.in_music(self.position() - self.offset()):
+            render.draw_caption(cr, width, height, '(MUSIC)', s['font'], scale * s['music_scale'],
+                                s['letter_width'], .85, .5, 0.0, color)
+            return True
+        return False
+
+    # --- widget mode ----------------------------------------------------------
+    def set_widget(self, on, remember=True):
+        """Swap between the window and the desktop widget."""
+        if on and not widget.supported():
+            self.align_status = widget.why_not()
+            return False
+        if remember:
+            self.settings.set('widget', on)
+        if on and not self.widget:
+            if self.panel_kind:
+                self.close_panel()
+            self.widget = widget.CaptionWidget(self)
+            self.widget.present()
+            self.set_visible(False)
+        elif not on and self.widget:
+            old, self.widget = self.widget, None
+            self.present()
+            old.destroy()
+        return True
+
     def draw(self, area, cr, width, height):
         s = self.settings
         color = self.caption_color()
@@ -526,16 +567,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         cr.paint()
         cr.set_operator(2)  # OVER
         song = self.song
-        position = self.position() - self.offset()
-        if self.caption:
-            progress = self.fade.progress(time.monotonic(), s['motion_seconds'])
-            ease = progress * progress * (3 - 2 * progress)
-            render.draw_caption(cr, width, height, self.caption, s['font'], s['text_scale'],
-                                s['letter_width'], .65 + .35 * ease, .5,
-                                s['motion_distance'] * (1 - progress) ** 3, color)
-        elif song and s['show_music'] and song.text and song.track.in_music(position):
-            render.draw_caption(cr, width, height, '(MUSIC)', s['font'], s['text_scale'] * s['music_scale'],
-                                s['letter_width'], .85, .5, 0.0, color)
+        if self.draw_words(cr, width, height, color):
+            pass
         elif not song:
             if not self.welcome:
                 message = 'Play a song in any music player' if not self.player else 'Waiting for track info'
@@ -585,6 +618,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.area.queue_draw()
         elif name == 'f':
             self.toggle_fullscreen()
+        elif name == 'w':
+            self.set_widget(True)
+            if self.widget:
+                return True
         elif name == 'escape' and self.is_fullscreen():
             self.toggle_fullscreen()
         elif name in ('1', '2', '3', 'kp_1', 'kp_2', 'kp_3'):
@@ -895,6 +932,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.updates.stop()
 
     def on_close(self, *args):
+        if self.widget:
+            self.widget.destroy()
+            self.widget = None
         self.finish_capture(submit=False)
         self.aligner.cancel_all()
         self.settings.save()

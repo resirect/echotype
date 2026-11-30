@@ -66,6 +66,11 @@ DEFAULTS = {
     'wallpaper_image': '',         # chosen image; '' = detect the desktop wallpaper
     'size_preset': '',
     'welcomed': False,             # first song has played; the welcome guide is no longer shown
+    'widget': False,               # start as a desktop widget (key W)
+    'widget_layer': 'top',         # top (above windows) | desktop (behind them)
+    'widget_position': 'bottom',   # see ui/widget.py POSITIONS
+    'widget_width': 700, 'widget_height': 150, 'widget_margin': 40,
+    'widget_opacity': .35,         # backdrop behind the words; 0 = none
     'check_updates': True,         # tell when a new version is out (Flatpak portal / GitHub)
     'update_checked': 0.0,         # time of the last GitHub check
     'update_latest': {},           # {'version', 'url'} found then

@@ -151,6 +151,7 @@ Allow it under **Tab → Timing → Download language models**.
 | --- | --- |
 | `Tab` | Settings |
 | `F` or double-click | Fullscreen (`Esc` leaves) |
+| `W` | Desktop widget (see below) |
 | `1` `2` `3` | Show 1, 2 or 3 words at a time |
 | `Space` | Play / pause |
 | `←` `→` | Jump back / forward 5 seconds |
@@ -161,6 +162,20 @@ Allow it under **Tab → Timing → Download language models**.
 | `A` | Time this song's words now |
 | `V` | Show / hide the play button and timer |
 | `Q` | Quit |
+
+## Desktop widget
+
+Press `W` to turn the window into a borderless strip with only the words.
+Double-click or right-click it to get the window back; scroll over it to
+resize it. In **Tab → Display → Widget** you can put it above your windows or
+on the desktop behind them, and choose the position. `echotype --widget`
+starts straight in widget mode.
+
+It needs the layer-shell protocol: KDE Plasma, Hyprland, Sway and other
+wlroots-based desktops have it, GNOME and X11 do not. The Flatpak includes the
+library; other installs need the `gtk4-layer-shell` package. Some desktops hide
+layer-shell from sandboxed apps; if the Flatpak says widget mode is not
+available, use the install script instead.
 
 ## Something's not right?
 

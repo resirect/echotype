@@ -8,7 +8,8 @@ url='https://github.com/resirect/echotype'
 license=('CC0-1.0' 'OFL-1.1')
 depends=('python' 'python-gobject' 'python-cairo' 'gtk4' 'libadwaita' 'hicolor-icon-theme')
 makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
-optdepends=('uv: install the word-alignment pack (fetches its own Python 3.12)'
+optdepends=('gtk4-layer-shell: desktop widget mode'
+            'uv: install the word-alignment pack (fetches its own Python 3.12)'
             'ffmpeg: decode more audio formats for alignment'
             'gst-plugins-good: record streamed songs for alignment (pulsesrc)'
             'libpulse: record streamed songs for alignment (parec fallback)'

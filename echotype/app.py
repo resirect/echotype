@@ -1,9 +1,17 @@
 """Application entry point."""
 import argparse
+import ctypes
 import sys
 from pathlib import Path
 
-import gi
+# Widget mode: gtk4-layer-shell only works when loaded before libwayland-client,
+# so it has to come before anything imports GTK. Optional everywhere.
+try:
+    ctypes.CDLL('libgtk4-layer-shell.so.0', mode=ctypes.RTLD_GLOBAL)
+except OSError:
+    pass
+
+import gi  # noqa: E402
 
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
@@ -42,13 +50,19 @@ class App(Adw.Application):
             Gtk.IconTheme.get_for_display(display).add_search_path(str(icons))
         Gtk.Window.set_default_icon_name(APP_ID)
         self.window = CaptionWindow(self, Settings(), demo=self.args.demo)
-        self.window.present()
+        wanted = self.args.widget
+        if wanted is None:
+            wanted = self.window.settings['widget']
+        if not (wanted and self.window.set_widget(True, remember=False)):
+            self.window.present()
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='echotype', description=__doc__)
     parser.add_argument('--version', action='version', version='EchoType ' + __version__)
     parser.add_argument('--demo', action='store_true', help='preview captions without a player')
+    parser.add_argument('--widget', action=argparse.BooleanOptionalAction, default=None,
+                        help='start as a desktop widget (default: as last left)')
     parser.add_argument('--align-python', metavar='PATH',
                         help='use an existing Python with torch, torchaudio and demucs for alignment')
     args = parser.parse_args(argv)

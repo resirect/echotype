@@ -37,6 +37,19 @@ finish-args:
   - --filesystem=xdg-config/pcmanfm-qt:ro
   - --filesystem=~/.fehbg:ro
 modules:
+  # widget mode (not part of the GNOME runtime)
+  - name: gtk4-layer-shell
+    buildsystem: meson
+    config-opts:
+      - -Dexamples=false
+      - -Ddocs=false
+      - -Dtests=false
+      - -Dvapi=false
+    sources:
+      - type: git
+        url: https://github.com/wmww/gtk4-layer-shell.git
+        tag: v1.3.0
+        commit: 1c963c51514581c41b9bdae08cdf69171265cdda
   - name: uv
     buildsystem: simple
     build-commands:

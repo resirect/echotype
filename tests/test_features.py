@@ -409,3 +409,11 @@ def test_update_notice_depends_on_version_install_and_dismissal():
     assert checker.notice() is not None
     checker._fetched({'version': '0.1', 'url': 'u'})     # GitHub says nothing newer
     assert checker.notice() is None and settings['update_checked'] > 0
+
+
+def test_widget_positions_map_to_screen_edges():
+    from echotype.ui import widget
+    assert widget.anchors('center') == [] and widget.anchors('bottom') == ['bottom']
+    assert widget.anchors('top-left') == ['top', 'left']
+    assert store.DEFAULTS['widget_position'] in dict(widget.POSITIONS)
+    assert store.DEFAULTS['widget_layer'] in dict(widget.LAYERS)

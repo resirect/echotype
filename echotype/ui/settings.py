@@ -7,6 +7,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .. import __version__, capture, colors, store  # noqa: E402
 from ..align.manager import pack_python  # noqa: E402
+from . import widget  # noqa: E402
 
 
 SIZES = [('Keep current size', None), ('Compact caption · 480 × 180', (480, 180)),
@@ -142,7 +143,34 @@ class SettingsPanel(Adw.Bin):
         reset.connect('activated', self.reset)
         window.add(reset)
         page.add(window)
+        page.add(self.widget_group())
         return page
+
+    def widget_group(self):
+        group = Adw.PreferencesGroup(
+            title='Widget',
+            description='A borderless strip with only the words. Double-click or right-click it to '
+                        'come back here; scroll over it to resize.')
+        if not widget.supported():
+            group.set_description(widget.why_not() + '.')
+            return group
+        show = Adw.ButtonRow(title='Show as widget (W)')
+        show.connect('activated', lambda *_: self.main.set_widget(True))
+        group.add(show)
+        group.add(self.choice('Layer', 'widget_layer', widget.LAYERS))
+        group.add(self.choice('Position', 'widget_position', widget.POSITIONS))
+        group.add(self.spin('Width', 'widget_width', 240, 2400, 20, 0))
+        group.add(self.spin('Height', 'widget_height', 60, 600, 10, 0))
+        group.add(self.spin('Distance from the edge', 'widget_margin', 0, 600, 5, 0))
+        group.add(self.spin('Backdrop opacity', 'widget_opacity', 0, 100, 5, 0, '%', scale=100))
+        return group
+
+    def choice(self, title, key, options):
+        values = [value for value, _ in options]
+        row = Adw.ComboRow(title=title, model=Gtk.StringList.new([label for _, label in options]))
+        row.set_selected(values.index(self.s[key]) if self.s[key] in values else 0)
+        row.connect('notify::selected', lambda r, _: self.changed(key, values[r.get_selected()]))
+        return row
 
     def timing_page(self):
         page = Adw.PreferencesPage()
