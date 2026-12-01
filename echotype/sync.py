@@ -15,6 +15,7 @@ reported position. Pure Python (energy-onset envelopes at 100 Hz, about
 10 ms resolution), so it needs no numpy; recording and decoding use
 GStreamer, with parec / ffmpeg as fallbacks.
 """
+import cmath
 import math
 import operator
 import shutil
@@ -35,6 +36,9 @@ MIN_MARGIN = 1.15     # envelope stage: best peak vs best peak elsewhere (> 0.1 
 CANDIDATES = 6        # envelope peaks checked against the waveform
 WAVE_WINDOW = .2      # seconds of waveform compared at each check point
 WAVE_SLACK = .04      # fine search around a candidate, seconds
+PHASE_DECIMATE = 4    # phase correlation runs at RATE / 4: 0.5 ms resolution, about a second of work
+PHASE_MIN = 14.0      # its peak, in standard deviations (noise peaks at about 5)
+PHASE_MARGIN = 1.5    # its peak vs the best one elsewhere (repeated loops have several)
 WAVE_MIN = .6         # waveform correlation needed at every check point
 
 
@@ -160,6 +164,101 @@ def verify_shift(samples, stamp, reference, reference_start, candidates):
             if best is None or min(scores) > best[1]:
                 best = (refined, min(scores))
     return best[0] if best else None
+
+
+def _fft(values):
+    """In-place-style radix-2 FFT of a power-of-two list."""
+    n = len(values)
+    bits = n.bit_length() - 1
+    order = [0] * n
+    for i in range(1, n):
+        order[i] = order[i >> 1] >> 1 | (i & 1) << (bits - 1)
+    out = [values[i] for i in order]
+    size = 1
+    while size < n:
+        step = cmath.exp(-1j * math.pi / size)
+        twiddle = [1 + 0j]
+        for _ in range(size - 1):
+            twiddle.append(twiddle[-1] * step)
+        for start in range(0, n, size * 2):
+            middle = start + size
+            low = out[start:middle]
+            high = list(map(operator.mul, out[middle:middle + size], twiddle))
+            out[start:middle] = map(operator.add, low, high)
+            out[middle:middle + size] = map(operator.sub, low, high)
+        time.sleep(0)  # let the window draw
+        size *= 2
+    return out
+
+
+def _decimate(samples):
+    k = PHASE_DECIMATE
+    return [sum(samples[i:i + k]) for i in range(0, len(samples) - k + 1, k)]
+
+
+def _repeats(reference, start, length):
+    """True if the stretch at ``start`` occurs again elsewhere in ``reference``
+    (a loop), so that no shift can be told apart from its repeats."""
+    k = RATE // 400   # 400 Hz is plenty to tell one bar from another
+    low = [sum(reference[i:i + k]) for i in range(0, len(reference) - k + 1, k)]
+    at = start // k
+    count = min(length // k, 400)     # one second
+    at = min(at + max(0, length // k - count) // 2, len(low) - count)
+    if at < 0:
+        return True
+    seg = low[at:at + count]
+    norm = math.sqrt(sum(v * v for v in seg))
+    if norm < 1e-6:
+        return True
+    for lag in range(0, len(low) - count):
+        if abs(lag - at) > 40:        # 0.1 s
+            other = low[lag:lag + count]
+            size = math.sqrt(sum(v * v for v in other))
+            if size > 1e-6 and sum(map(operator.mul, seg, other)) > .9 * norm * size:
+                return True
+    return False
+
+
+def phase_shift(samples, stamp, reference, reference_start, search):
+    """Fallback for players that bend the speed of the sound slightly (VLC
+    keeps resampling to follow its own clock), which no waveform comparison
+    survives: phase correlation of the whole recording. None unless one
+    shift stands out clearly from the noise and from every other shift."""
+    rec, ref = _decimate(samples), _decimate(reference)
+    if len(rec) < 1000 or len(ref) <= len(rec) or not any(rec) or not any(ref):
+        return None
+    n = 1 << (len(rec) + len(ref) - 1).bit_length()
+    packed = [complex(ref[i] if i < len(ref) else 0, rec[i] if i < len(rec) else 0) for i in range(n)]
+    both = _fft(packed)  # two real transforms in one
+    cross = []
+    for k in range(n):
+        a, b = both[k], both[-k % n].conjugate()
+        r, q = (a + b) / 2, (a - b) / 2j
+        value = r * q.conjugate()
+        size = abs(value)
+        # conjugated, so that the forward transform below acts as the inverse
+        cross.append((value / size).conjugate() if size > 1e-9 else 0j)
+    whole = [v.real for v in _fft(cross)]
+    rate = RATE / PHASE_DECIMATE
+    middle = len(samples) // 2
+    origin = stamp(middle) - middle / RATE - reference_start   # place of sample 0 if the player were right
+    shifts = {k: origin - k / rate for k in range(len(ref))}
+    spread = math.sqrt(sum(v * v for v in whole) / n)
+    inside = [k for k, shift in shifts.items() if abs(shift) <= search]
+    if not inside or spread <= 0:
+        return None
+    # speed bending smears the peak over a few samples
+    smooth = {k: sum(abs(whole[j]) for j in range(max(0, k - 2), min(n, k + 3)) if abs(whole[j]) > 5 * spread)
+              for k in inside}
+    best = max(smooth, key=smooth.get)
+    if smooth[best] < PHASE_MIN * spread:
+        return None
+    other = max((v for k, v in smooth.items() if abs(k - best) > .1 * rate), default=0.0)
+    if other * PHASE_MARGIN > smooth[best]:
+        return None
+    if _repeats(reference, best * PHASE_DECIMATE, len(samples)):
+        return None
+    return shifts[best]
 
 
 # --- decoding a stretch of the file ---------------------------------------------
@@ -359,4 +458,7 @@ def measure(position, audio, cancelled=lambda: False, search=SEARCH):
     def stamp(i):
         f = min(i // FRAME, len(frame_stamps) - 1)
         return frame_stamps[f] + ((i % FRAME) - FRAME // 2) / RATE
-    return verify_shift(samples, stamp, reference, start, candidates)
+    found = verify_shift(samples, stamp, reference, start, candidates)
+    if found is None and not cancelled():
+        found = phase_shift(samples, stamp, reference, start, search)
+    return found
