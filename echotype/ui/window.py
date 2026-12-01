@@ -10,7 +10,7 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from .. import capture, captions, colors, lrc, providers, store, sync, updates  # noqa: E402
+from .. import capture, captions, colors, lrc, prealign, providers, store, sync, updates  # noqa: E402
 from ..align.manager import AlignManager, pack_python  # noqa: E402
 from ..player import PlayerWatcher  # noqa: E402
 from . import render, widget  # noqa: E402
@@ -123,6 +123,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.fullscreen()
 
         self.aligner = AlignManager(settings, self.on_align_event)
+        self.prealigner = None
+        if not demo:
+            self.prealigner = prealign.Prealigner(
+                settings, self.aligner, lambda: self.song.key if self.song else None)
         self.watcher = None
         if demo:
             self.load_demo()
@@ -325,6 +329,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             return
         if force:
             self.aligner.failed_marker(song.key).unlink(missing_ok=True)
+        if self.prealigner:
+            self.prealigner.yield_to(song.key)
         if self.aligner.submit(song.key, self.align_audio(song), song.text, song.metadata):
             self.align_status = 'aligning words…'
 
@@ -405,6 +411,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 source = 'aligned · ' + (song.source.replace('aligned · ', '') if mine else 'lyrics')
             text = self.with_header(payload['lrc'], source)
             store.save_library(payload['metadata'], text)
+            if self.prealigner:
+                self.prealigner.finished(payload['key'])
             if mine:
                 total = report['aligned'] + report['kept'] + report['unsupported']
                 only = payload.get('only') or []
@@ -936,6 +944,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.widget.destroy()
             self.widget = None
         self.finish_capture(submit=False)
+        if self.prealigner:
+            self.prealigner.stop()
         self.aligner.cancel_all()
         self.settings.save()
         return False

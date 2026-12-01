@@ -8,12 +8,13 @@ work; this window only shows it.
 import math
 import os
 
-from gi.repository import GLib, Gtk
+import gi
+gi.require_version('Gtk', '4.0')
+from gi.repository import GLib, Gtk  # noqa: E402
 
-from . import render
+from . import render  # noqa: E402
 
 try:
-    import gi
     gi.require_version('Gtk4LayerShell', '1.0')
     from gi.repository import Gtk4LayerShell as LayerShell
 except (ImportError, ValueError):

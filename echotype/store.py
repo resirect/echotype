@@ -71,6 +71,7 @@ DEFAULTS = {
     'widget_position': 'bottom',   # see ui/widget.py POSITIONS
     'widget_width': 700, 'widget_height': 150, 'widget_margin': 40,
     'widget_opacity': .35,         # backdrop behind the words; 0 = none
+    'prealign': False,             # time the music folder in the background (on mains power)
     'check_updates': True,         # tell when a new version is out (Flatpak portal / GitHub)
     'update_checked': 0.0,         # time of the last GitHub check
     'update_latest': {},           # {'version', 'url'} found then

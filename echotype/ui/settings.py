@@ -234,6 +234,10 @@ class SettingsPanel(Adw.Bin):
         align.add(undo)
         page.add(align)
 
+        align.add(self.switch(
+            'Time my music folder in advance', 'prealign',
+            'Songs not played yet are timed one at a time while EchoType is open, only on mains power. '
+            'Looks up lyrics for them like when they are played.'))
         whisper = Adw.PreferencesGroup(
             title='Songs without lyrics',
             description='Whisper can write lyrics for a song no source has, from its vocals. '

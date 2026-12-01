@@ -417,3 +417,97 @@ def test_widget_positions_map_to_screen_edges():
     assert widget.anchors('top-left') == ['top', 'left']
     assert store.DEFAULTS['widget_position'] in dict(widget.POSITIONS)
     assert store.DEFAULTS['widget_layer'] in dict(widget.LAYERS)
+
+
+def test_prealign_only_takes_untouched_line_timed_lyrics(tmp_path):
+    from echotype import prealign
+    line = '[00:01.00]hello there\n[00:03.00]again\n'
+    assert prealign.needs_timing(line)
+    assert not prealign.needs_timing(None) and not prealign.needs_timing('just words\n')
+    assert not prealign.needs_timing('[00:01.00]<00:01.00>hello\n')
+    assert not prealign.needs_timing('[tool:LRC Maker]\n' + line)
+    assert not prealign.needs_timing('[x-echotype-timing:2]\n' + line)
+
+    music = tmp_path / 'music'
+    (music / '.hidden').mkdir(parents=True)
+    for name in ('a.mp3', 'b.FLAC', 'cover.jpg', '.hidden/c.mp3'):
+        (music / name).write_bytes(b'x')
+    assert [p.name for p in prealign.audio_files(music)] == ['a.mp3', 'b.FLAC']
+
+    power = tmp_path / 'power'
+    assert prealign.on_mains(power)                      # no adapter listed
+    (power / 'AC').mkdir(parents=True)
+    (power / 'AC' / 'type').write_text('Mains\n')
+    (power / 'AC' / 'online').write_text('0\n')
+    assert not prealign.on_mains(power)
+    (power / 'AC' / 'online').write_text('1\n')
+    assert prealign.on_mains(power)
+
+
+def test_prealigner_runs_one_song_yields_and_cleans_up(tmp_path, monkeypatch):
+    import pytest
+    pytest.importorskip('gi')
+    from echotype import prealign, store
+    monkeypatch.setattr(store, 'cache_dir', lambda: tmp_path / 'cache')
+    monkeypatch.setattr(prealign, 'on_mains', lambda: True)
+    music = tmp_path / 'music'
+    music.mkdir()
+    for name in ('one.mp3', 'two.mp3'):
+        (music / name).write_bytes(b'x')
+    monkeypatch.setattr(prealign, 'music_dir', lambda: music)
+    monkeypatch.setattr(prealign.GLib, 'timeout_add_seconds', lambda *_: 0)
+    monkeypatch.setattr(prealign.GLib, 'idle_add', lambda call, *args: call(*args))
+    monkeypatch.setattr(prealign.threading, 'Thread', lambda target, daemon: type(
+        'Now', (), {'start': staticmethod(target)}))
+
+    def prepare(path, community=False):
+        return {'xesam:title': path.stem, 'xesam:url': path.as_uri()}, '[00:01.00]hello there\n'
+    monkeypatch.setattr(prealign, 'prepare', prepare)
+
+    class Process:
+        stopped = False
+
+        def terminate(self):
+            self.stopped = True
+
+    class Aligner:
+        current, queue = None, []
+
+        def available(self):
+            return True
+
+        def submit(self, key, audio, lyrics, metadata):
+            self.current = {'job': {'key': key, 'audio': str(audio)}, 'process': Process()}
+            return True
+
+    settings, aligner = {'prealign': False, 'community_sources': False}, Aligner()
+    pre = prealign.Prealigner(settings, aligner)
+    pre.step()
+    assert aligner.current is None                       # off by default
+
+    settings['prealign'] = True
+    pre.step()
+    job = aligner.current
+    assert job['job']['audio'].endswith('one.mp3')
+    pre.step()
+    assert aligner.current is job                        # one at a time
+
+    pre.yield_to(job['job']['key'])                      # the song being timed is the one played
+    assert not job['process'].stopped
+    pre.yield_to('another song')
+    assert job['process'].stopped and [p.name for p in pre.todo] == ['two.mp3', 'one.mp3']
+
+    aligner.current = None
+    pre.step()
+    key = aligner.current['job']['key']
+    vocals = tmp_path / 'cache' / 'align-work' / key[:24]
+    vocals.mkdir(parents=True)
+    pre.finished('somebody else')
+    assert vocals.exists()
+    pre.finished(key)
+    assert not vocals.exists()
+
+    monkeypatch.setattr(prealign, 'on_mains', lambda: False)
+    aligner.current = None
+    pre.step()
+    assert aligner.current is None                       # waits for mains power
