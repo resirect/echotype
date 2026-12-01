@@ -16,6 +16,7 @@ pkgbase = echotype
 	depends = gtk4
 	depends = libadwaita
 	depends = hicolor-icon-theme
+	optdepends = gtk4-layer-shell: desktop widget mode
 	optdepends = uv: install the word-alignment pack (fetches its own Python 3.12)
 	optdepends = ffmpeg: decode more audio formats for alignment
 	optdepends = gst-plugins-good: record streamed songs for alignment (pulsesrc)

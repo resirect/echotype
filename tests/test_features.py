@@ -511,3 +511,30 @@ def test_prealigner_runs_one_song_yields_and_cleans_up(tmp_path, monkeypatch):
     aligner.current = None
     pre.step()
     assert aligner.current is None                       # waits for mains power
+
+
+def test_gpu_is_opt_in_and_keeps_the_pack_python(tmp_path, monkeypatch):
+    import pytest
+    pytest.importorskip('gi')
+    from echotype.align import manager
+    python = tmp_path / 'python'
+    python.write_text('')
+    aligner = manager.AlignManager({'align_python': str(python)}, lambda *_: None)
+    monkeypatch.setattr(manager.shutil, 'which', lambda name: '/usr/bin/uv')
+    command, = aligner.gpu_commands()
+    assert str(python) in command and '--reinstall' in command and command[-1].endswith('/cu124')
+    monkeypatch.setattr(manager.shutil, 'which', lambda name: None)
+    command, = aligner.gpu_commands()
+    assert command[0] == str(python) and '--force-reinstall' in command
+
+
+def test_new_latin_languages_are_detected():
+    from importlib import import_module
+    detect = import_module('echotype.align.models').detect_language
+    assert detect('ho perso la strada e non so più che cosa fare con te quando il sole va via e io sono qui') == 'it'
+    assert detect('no sé qué hacer con todo lo que siento por ti cuando el sol se va y yo estoy aquí') == 'es'
+    assert detect('je ne sais pas où tu vas dans la nuit avec moi et le jour qui vient pour nous') == 'fr'
+    assert detect('ich weiß nicht was ich tun soll und die Nacht ist so lang für mich ohne dich') == 'de'
+    assert detect('eu não sei o que fazer com você quando o sol se vai e tudo é meu por ela') == 'pt'
+    assert detect('no sé què fer amb tot el que tinc quan els dies són llargs i jo no hi sóc amb tu però') == 'ca'
+    assert detect('i want to be with you in the night and all the days we had are gone for me') == 'en'

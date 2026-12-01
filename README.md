@@ -141,9 +141,16 @@ EchoType then records what your speakers play during the song's first play
 and times the words afterwards. It records only your computer's sound
 output, never the microphone, and deletes the recording when it's done.
 
+Have an NVIDIA graphics card? **Tab → Timing → Use the NVIDIA graphics card →
+Add** replaces the pack's PyTorch with one that can use it (about 3 GB), which
+times songs many times faster with the same result. Without enough free
+graphics memory EchoType uses the processor as before. Songs without lyrics
+are still transcribed on the processor.
+
 Songs in Russian, Ukrainian, Japanese, Chinese, Korean, Portuguese, Polish
 and 16 other languages need an extra download (about 1.2 GB per language).
-Allow it under **Tab → Timing → Download language models**.
+Allow it under **Tab → Timing → Download language models**. Spanish, French,
+German and Italian work without one, and get more exact with it.
 
 ## Keyboard shortcuts
 
@@ -316,10 +323,15 @@ same time end up in the recording.
 **Languages.** English uses the built-in model. Russian, Ukrainian, Greek,
 Japanese, Chinese, Korean, Arabic, Persian, Georgian, Telugu, Malayalam,
 Portuguese, Dutch, Polish, Czech, Slovak, Hungarian, Finnish, Turkish,
-Romanian, Swedish, Catalan and Indonesian each use a wav2vec2 XLSR model from
+Romanian, Swedish, Catalan, Indonesian, Spanish, French, German and Italian each use a wav2vec2 XLSR model from
 Hugging Face. The language comes from the lyrics' script and common words, or
 an LRC `[la:xx]` tag. Only freely licensed models are used (Apache-2.0,
-CC-BY-4.0, CC0); MMS and VoxPopuli are non-commercial and are not. Other
+CC-BY-4.0, CC0); MMS and VoxPopuli are non-commercial and are not. Spanish,
+French, German and Italian fall back to the English model until theirs is
+downloaded. On 17 songs of the public JamendoLyrics set (line stamps jittered
+by ±0.3 s), words within 0.2 s went from 94% to 97% (Spanish), 80% to 86%
+(French) and 86% to 91% (German); no song got worse. Italian has not been
+measured. Other
 Latin-script languages use the English model. These large models are
 confident even when wrong, so they get a stricter acceptance threshold. On a
 Russian test song, 52% of words were within 0.2 s, against 46% for line

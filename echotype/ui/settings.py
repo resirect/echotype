@@ -6,7 +6,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .. import __version__, capture, colors, store  # noqa: E402
-from ..align.manager import pack_python  # noqa: E402
+from ..align.manager import nvidia_present, pack_python  # noqa: E402
 from . import widget  # noqa: E402
 
 
@@ -216,6 +216,12 @@ class SettingsPanel(Adw.Bin):
         self.pack_button.connect('clicked', self.install_pack)
         self.pack_row.add_suffix(self.pack_button)
         align.add(self.pack_row)
+        self.gpu_row = Adw.SwitchRow(title='Use the NVIDIA graphics card', active=bool(self.s['use_gpu']))
+        self.gpu_row.connect('notify::active', lambda r, _: self.s.set('use_gpu', r.get_active()))
+        self.gpu_button = Gtk.Button(label='Add', valign=Gtk.Align.CENTER)
+        self.gpu_button.connect('clicked', self.install_gpu)
+        self.gpu_row.add_suffix(self.gpu_button)
+        align.add(self.gpu_row)
         align.add(self.switch('Align automatically', 'auto_align',
                               'Run on first play of a song with line-timed lyrics'))
         align.add(self.switch('Download language models when needed', 'download_models',
@@ -353,6 +359,12 @@ class SettingsPanel(Adw.Bin):
             self.pack_row.set_subtitle('Ready · ' + python)
         else:
             self.pack_row.set_subtitle('Broken installation · reinstall')
+        ready = bool(python and manager.verified is True)
+        self.gpu_row.set_visible(ready and nvidia_present())
+        self.gpu_row.set_activatable(bool(manager.gpu))
+        self.gpu_button.set_visible(not manager.gpu)
+        self.gpu_row.set_subtitle('Much faster word timing; falls back to the processor when the card is busy'
+                                  if manager.gpu else 'Needs a PyTorch with CUDA: about 3 GB to download')
         update = bool(python and manager.verified is True and manager.outdated())
         self.pack_button.set_label('Update' if update else 'Install')
         self.pack_button.set_visible(update or not (python and manager.verified is True))
@@ -361,15 +373,22 @@ class SettingsPanel(Adw.Bin):
         if payload.get('error'):
             self.update_pack_row('Failed: ' + payload['error'])
             self.pack_button.set_sensitive(True)
+            self.gpu_button.set_sensitive(True)
         elif payload.get('stage'):
             self.update_pack_row('Step %d/%d · %s…' % (payload['step'], payload['steps'], payload['stage']))
         else:
             self.pack_button.set_sensitive(True)
+            self.gpu_button.set_sensitive(True)
             self.update_pack_row()
 
     def install_pack(self, button):
         button.set_sensitive(False)
         self.main.aligner.install(update=button.get_label() == 'Update')
+
+    def install_gpu(self, button):
+        button.set_sensitive(False)
+        self.gpu_row.set_active(True)
+        self.main.aligner.install(gpu=True)
 
     def color_mode_changed(self, row, _):
         mode = colors.MODES[row.get_selected()]

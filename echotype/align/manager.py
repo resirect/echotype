@@ -25,6 +25,11 @@ REQUIREMENTS = ['demucs==4.0.1', 'soundfile', 'safetensors', 'huggingface_hub',
 OPTIONAL = {'languages': 'safetensors, huggingface_hub', 'transcription': 'faster_whisper'}
 TORCH = ['torch==2.5.1', 'torchaudio==2.5.1']
 TORCH_INDEX = 'https://download.pytorch.org/whl/cpu'
+TORCH_INDEX_GPU = 'https://download.pytorch.org/whl/cu124'
+
+
+def nvidia_present():
+    return os.path.exists('/proc/driver/nvidia/version') or os.path.exists('/dev/nvidiactl')
 
 
 def env_dir():
@@ -68,6 +73,7 @@ class AlignManager:
         self.current = None   # dict(job, process, out)
         self.verified = None  # None unknown, True/False after import check
         self.features = set()  # optional parts of the pack that import fine
+        self.gpu = None        # None unknown, True/False: the pack can use the graphics card
 
     # --- pack state ----------------------------------------------------------
     def available(self):
@@ -91,6 +97,12 @@ class AlignManager:
                                              stderr=subprocess.DEVNULL, timeout=120).returncode == 0:
                         features.add(name)
                 self.features = features
+                self.gpu = None
+                if ok and nvidia_present():
+                    # Reads the build only; asking CUDA itself would wake the card.
+                    self.gpu = subprocess.run(
+                        [python, '-c', 'import sys, torch; sys.exit(torch.version.cuda is None)'],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120).returncode == 0
                 GLib.idle_add(self._checked, ok)
             threading.Thread(target=check, daemon=True).start()
         return self.verified is True
@@ -104,17 +116,30 @@ class AlignManager:
     def outdated(self):
         return self.verified is True and set(OPTIONAL) - self.features
 
-    def install(self, update=False):
+    def gpu_commands(self):
+        """Swap the pack's PyTorch for the CUDA build, keeping the rest."""
+        python, uv = pack_python(self.settings), shutil.which('uv')
+        if not python:
+            return None
+        tool = [uv, 'pip', 'install', '--no-cache', '--python', python] if uv else [python, '-m', 'pip', 'install']
+        # Same version number as the CPU build, so it must be forced.
+        again = '--reinstall' if uv else '--force-reinstall'
+        return [[*tool, again, *TORCH, '--index-url', TORCH_INDEX_GPU]]
+
+    def install(self, update=False, gpu=False):
         commands = setup_commands()
         if update and pack_python(self.settings):
             python = pack_python(self.settings)
             uv = shutil.which('uv')
             commands = [[uv, 'pip', 'install', '--no-cache', '--python', python, *REQUIREMENTS] if uv
                         else [python, '-m', 'pip', 'install', *REQUIREMENTS]]
+        if gpu:
+            commands = self.gpu_commands()
         if not commands:
             self.on_event('setup', {'error': 'Install "uv" or Python 3.10–3.12 first.'})
             return
-        steps = (['Updating the pack'] if update else
+        steps = (['Downloading graphics card support (about 3 GB)'] if gpu else
+                 ['Updating the pack'] if update else
                  ['Creating environment', 'Installing PyTorch (CPU, ~800 MB download)',
                   'Installing Demucs and Whisper'])
 
@@ -166,6 +191,8 @@ class AlignManager:
             argv += ['--lyrics', str(tmp / 'in.lrc')]
         if job['only']:
             argv += ['--only', ','.join(map(str, job['only']))]
+        if self.settings.get('use_gpu'):
+            argv += ['--device', 'auto']
         if self.settings.get('download_models'):
             argv.append('--allow-download')
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,

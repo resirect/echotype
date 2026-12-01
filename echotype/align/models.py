@@ -29,6 +29,10 @@ HF_MODELS = {
     'ka': ('xsway/wav2vec2-large-xlsr-georgian', 'Apache-2.0'),
     'te': ('anuragshas/wav2vec2-large-xlsr-53-telugu', 'Apache-2.0'),
     'ml': ('gvs/wav2vec2-large-xlsr-malayalam', 'Apache-2.0'),
+    'es': ('jonatasgrosman/wav2vec2-large-xlsr-53-spanish', 'Apache-2.0'),
+    'fr': ('jonatasgrosman/wav2vec2-large-xlsr-53-french', 'Apache-2.0'),
+    'de': ('jonatasgrosman/wav2vec2-large-xlsr-53-german', 'Apache-2.0'),
+    'it': ('jonatasgrosman/wav2vec2-large-xlsr-53-italian', 'Apache-2.0'),
     # Latin-script languages: used when the language is known (transcription).
     'pt': ('jonatasgrosman/wav2vec2-large-xlsr-53-portuguese', 'Apache-2.0'),
     'nl': ('jonatasgrosman/wav2vec2-large-xlsr-53-dutch', 'Apache-2.0'),
@@ -44,10 +48,13 @@ HF_MODELS = {
     'id': ('cahya/wav2vec2-large-xlsr-indonesian', 'Apache-2.0'),
 }
 
+# Timed with the English model until their own is downloaded.
+ENGLISH_READS = {'es', 'fr', 'de', 'it'}
+
 NAMES = {'en': 'English', 'ru': 'Russian', 'uk': 'Ukrainian', 'el': 'Greek', 'ja': 'Japanese',
          'zh': 'Chinese', 'ko': 'Korean', 'ar': 'Arabic', 'fa': 'Persian', 'ka': 'Georgian',
          'te': 'Telugu', 'ml': 'Malayalam', 'pt': 'Portuguese', 'nl': 'Dutch', 'pl': 'Polish',
-         'cs': 'Czech', 'sk': 'Slovak', 'hu': 'Hungarian', 'fi': 'Finnish', 'tr': 'Turkish',
+         'es': 'Spanish', 'fr': 'French', 'de': 'German', 'it': 'Italian', 'cs': 'Czech', 'sk': 'Slovak', 'hu': 'Hungarian', 'fi': 'Finnish', 'tr': 'Turkish',
          'ro': 'Romanian', 'sv': 'Swedish', 'ca': 'Catalan', 'id': 'Indonesian'}
 
 
@@ -83,6 +90,10 @@ def detect_language(text):
 # short and repetitive, so a word list beats letter statistics here.
 _STOPWORDS = {
     'en': 'the and you i to a it in my me of is that on your all be we for so no do this love dont im',
+    'es': 'que no de la el y en un una los las me te mi tu es lo por con se para si como pero más yo ya muy cuando todo',
+    'fr': 'je tu de la le les et un une des pas que qui dans pour ne est on nous vous mon ton mais sur avec plus moi toi ai',
+    'de': 'ich du und die der das nicht ist ein eine mir mich dir dich es wir zu den auf mit für wie so wenn was noch nur bin',
+    'it': 'che non di la il e un una mi ti è per con se ma come più sono io tu lo le gli del nel della anche perché quando',
     'pt': 'que não você eu de um uma o é se me com para mais meu minha te por ela ele isso tudo mas sem',
     'nl': 'de het een en ik je niet is dat van zijn op te mij me wat met maar voor ook nog als jij',
     'pl': 'nie się jak to że na co mnie ja jest ty mi już tak do ale czy jestem tylko bo by może',

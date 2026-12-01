@@ -96,7 +96,24 @@ def decode(audio, rate, channels):
     return wave.numpy()
 
 
-def separate(audio, workdir):
+def pick_device(wanted='auto', minimum_gb=3.0):
+    """'cuda' when wanted, working and with enough free memory, else 'cpu'."""
+    import torch
+    if wanted == 'cpu' or not torch.cuda.is_available():
+        return 'cpu'
+    try:
+        free, _ = torch.cuda.mem_get_info()
+        torch.zeros(8, device='cuda').sum().item()   # kernels exist for this card
+    except RuntimeError:
+        return 'cpu'
+    return 'cuda' if free >= minimum_gb * 1e9 else 'cpu'
+
+
+def out_of_memory(error):
+    return 'out of memory' in str(error).lower()
+
+
+def separate(audio, workdir, device='cpu'):
     """Return (vocals_16k, mix_16k) as float32 numpy arrays."""
     import numpy as np
     import torch
@@ -118,12 +135,23 @@ def separate(audio, workdir):
     if not torch.isfinite(std) or std.item() < 1e-6:
         raise ValueError('The recording is silent')
     emit('Separating vocals (first time for this song: a few minutes)', .08)
-    with torch.inference_mode():
-        stems = apply_model(model, ((wav - mean) / std)[None], device='cpu', shifts=0,
-                            split=True, overlap=.1, progress=False, num_workers=0)[0]
+    def run(where, model=model):
+        with torch.inference_mode():
+            return apply_model(model, ((wav - mean) / std)[None], device=where, shifts=0,
+                               split=True, overlap=.1, progress=False, num_workers=0)[0].cpu()
+    try:
+        stems = run(device)
+    except RuntimeError as error:
+        if device == 'cpu' or not out_of_memory(error):
+            raise
+        torch.cuda.empty_cache()
+        model.to('cpu')
+        stems = run('cpu')
     vocals = stems[model.sources.index('vocals')].mean(0) * std
     vocals = torchaudio.functional.resample(vocals, model.samplerate, RATE).numpy().astype(np.float32)
-    del stems, model
+    del stems, run, model
+    if device != 'cpu':
+        torch.cuda.empty_cache()
     if cached:
         cached.parent.mkdir(parents=True, exist_ok=True)
         np.save(cached, vocals.astype(np.float16))
@@ -131,7 +159,7 @@ def separate(audio, workdir):
 
 
 class Aligner:
-    def __init__(self, language='en', allow_download=False):
+    def __init__(self, language='en', allow_download=False, device='cpu'):
         import torch
         import torchaudio
         self.torch = torch
@@ -151,6 +179,8 @@ class Aligner:
             self.labels = list(bundle.get_labels())
             self.blank, self.normalize, self.upper = 0, False, True
             self.accept = ACCEPT
+        self.device = device
+        self.model.to(device)
         self.index = {c: i for i, c in enumerate(self.labels) if c}
         self.sep = self.index.get('|')
         self.skip = {'|', '-', "'"} if not self.upper else {'|', '-'}
@@ -186,8 +216,16 @@ class Aligner:
             wave = torch.from_numpy(audio)[None]
             if self.normalize:
                 wave = (wave - wave.mean()) / (wave.std() + 1e-7)
-            out, _ = self.model(wave)
-            return torch.log_softmax(out[0], dim=-1).numpy()
+            try:
+                out, _ = self.model(wave.to(self.device))
+            except RuntimeError as error:
+                if self.device == 'cpu' or not out_of_memory(error):
+                    raise
+                torch.cuda.empty_cache()
+                self.device = 'cpu'
+                self.model.to('cpu')
+                out, _ = self.model(wave)
+            return torch.log_softmax(out[0], dim=-1).cpu().numpy()
 
     def align(self, audio, offset, words):
         """words: list of strings. Returns [(start, end, score) or None] in seconds."""
@@ -600,6 +638,7 @@ def main():
     parser.add_argument('--workdir')
     parser.add_argument('--language', default='auto')
     parser.add_argument('--allow-download', action='store_true')
+    parser.add_argument('--device', choices=('auto', 'cpu'), default='cpu')
     parser.add_argument('--only', help='comma-separated body-line indices to re-align')
     parser.add_argument('--transcribe', action='store_true')
     parser.add_argument('--whisper', default='small')
@@ -609,9 +648,10 @@ def main():
     args = parser.parse_args()
     import torch
     torch.set_num_threads(args.threads)
+    device = pick_device(args.device)
     if args.transcribe:
         text = ''
-        vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None)
+        vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None, device)
         rows, spoken = transcribe(vocals, args.whisper, args.threads)
         script = models.detect_language(' '.join(b for _, b, _ in rows)) or 'en'
         language = spoken if spoken == 'en' or spoken in models.HF_MODELS else script
@@ -629,6 +669,9 @@ def main():
             if (language != 'en' and models.detect_language(body) in ('en', None)
                     and not (args.allow_download or models.cached(language))):
                 language = 'en'  # Latin script: the English model still works
+    if (args.language == 'auto' and language in models.ENGLISH_READS
+            and not (args.allow_download or models.cached(language))):
+        language = 'en'  # close enough to its spelling to be useful without a download
     if language != 'en' and language not in models.HF_MODELS:
         emit('No freely licensed aligner for this language', None, error=True, missing=language,
              unavailable=True)
@@ -638,8 +681,8 @@ def main():
              missing=language)
         sys.exit(3)
     if not args.transcribe:
-        vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None)
-    aligner = Aligner(language, args.allow_download)
+        vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None, device)
+    aligner = Aligner(language, args.allow_download, device)
     only = {int(i) for i in args.only.split(',') if i.strip()} if args.only else None
     flagged = [float(t) for t in tags(text).get('x-echotype-flagged', '').split(',') if t.strip()]
     output, report = align_lines(rows, vocals, mix, aligner, only, flagged)
@@ -658,6 +701,7 @@ def main():
     if args.transcribe:
         header['x-echotype-transcribed'] = 'whisper-' + args.whisper
         report['transcribed'] = True
+    report['device'] = device
     Path(args.out).write_text(json.dumps({'lrc': to_lrc(output, header), 'report': report}),
                               encoding='utf-8')
     emit('Done', 1.0, aligned=report['aligned'], total=body_lines)

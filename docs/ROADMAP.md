@@ -36,6 +36,11 @@ Status of the 2.0 rebuild.
   for weak lines. Words off by >0.5 s: song A 55 -> 32, song B 14 -> 11; badly accepted lines
   A 6 -> 4, B 3 -> 0; a third song 30 -> 36 of 37 lines aligned. Costs ~+50% align time.
 
+- Sync check measured with VLC, Rhythmbox and Strawberry (MP3, start / seeks): within 0.05 s of an
+  independent measurement after seeks. VLC needs the phase-correlation fallback, as it resamples.
+- Widget, background timing, second line, export, CUDA and es/fr/de/it aligners (JamendoLyrics: own
+  model better on 16 of 17 songs, worse on none; CUDA gives the same word times as the CPU).
+
 ## Next
 1. Publish: AUR package (registration was closed on 2026-11-28; the PKGBUILD is ready).
    Flathub is not an option: its policy forbids AI-generated manifests and submissions.
@@ -43,8 +48,8 @@ Status of the 2.0 rebuild.
    rebuilt by `.github/workflows/flatpak-repo.yml` on every `v*` tag.
 2. Still untested inside the Flatpak sandbox: installing the 1.5 GB alignment pack and the
    sync check.
-3. Try the sync check with more players (VLC, Rhythmbox, Strawberry).
-4. Spanish/French/German/Italian aligners (Apache-licensed XLSR fine-tunes exist; needs evaluation).
+3. Measure the Italian aligner (no public word-timed set found yet).
+4. The Flatpak's graphics card support and lyric export are untested inside the sandbox.
 
 ## Alignment evaluation
 `scratch` method: take a hand-timed ELRC, keep only jittered (±0.5 s) line stamps, align, compare

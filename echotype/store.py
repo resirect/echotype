@@ -58,6 +58,7 @@ DEFAULTS = {
     'align_python': '',            # override interpreter for the alignment pack
     'sync_check': True,            # measure player latency against the speakers (local files)
     'capture_streams': False,      # record system output to align streamed songs
+    'use_gpu': False,              # align on an NVIDIA card when the pack supports it
     'download_models': False,      # fetch non-English aligner models (~1.2 GB each) when needed
     'transcribe_missing': False,   # Whisper-transcribe local songs that have no lyrics anywhere
     'whisper_model': 'small',
