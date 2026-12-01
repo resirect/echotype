@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from . import HOMEPAGE, __version__
 from .lrc import (durations_match, normalized, parse_lrc, parse_ttml, parse_yrc,
-                  timing_kind, title_variants)
+                  match_by_time, timing_kind, title_variants, with_second)
 from .store import artist_text, atomic_write, cache_dir, duration as track_duration
 
 USER_AGENT = 'EchoType/%s' % __version__ + (' (+%s)' % HOMEPAGE if HOMEPAGE else '')
@@ -96,6 +96,16 @@ def _match(found_title, found_artists, found_duration, title, artist, duration):
             -abs((found_duration or 0) - (duration or 0)))
 
 
+def _netease_second(text, data):
+    """NetEase's romanization, and its translation where that is readable
+    (it is always Chinese)."""
+    def part(name):
+        return match_by_time(text, (data.get(name) or {}).get('lyric'))
+    chinese = (os.environ.get('LC_ALL') or os.environ.get('LC_MESSAGES')
+               or os.environ.get('LANG') or '').startswith('zh')
+    return with_second(text, part('tlyric') if chinese else {}, part('romalrc'))
+
+
 def netease(title, artist, album, duration):
     headers = {'Referer': 'https://music.163.com'}
     songs = []
@@ -119,16 +129,16 @@ def netease(title, artist, album, duration):
     line_result = None
     for _, song_id in candidates[:2]:
         data = request('https://music.163.com/api/song/lyric',
-                       {'id': song_id, 'lv': 1, 'kv': 1, 'tv': -1, 'yv': 1}, headers) or {}
+                       {'id': song_id, 'lv': 1, 'kv': 1, 'tv': -1, 'yv': 1, 'rv': -1}, headers) or {}
         body = (data.get('yrc') or {}).get('lyric')
         if body:
             try:
-                return Result(parse_yrc(body), 'NetEase')
+                return Result(_netease_second(parse_yrc(body), data), 'NetEase')
             except ValueError:
                 pass
         body = (data.get('lrc') or {}).get('lyric')
         if body and parse_lrc(body) and not line_result:
-            line_result = Result(body, 'NetEase')
+            line_result = Result(_netease_second(body, data), 'NetEase')
     if line_result:
         return line_result
     raise LookupError('NetEase has no matching recording')

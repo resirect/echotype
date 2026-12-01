@@ -42,6 +42,26 @@ def draw_caption(cr, width, height, text, font_name, text_scale=.3, letter_width
     cr.restore()
 
 
+def draw_second(cr, width, y, text, size, color, alpha=.75):
+    """A centred line (two at most) below the caption, growing downwards from y."""
+    layout = PangoCairo.create_layout(cr)
+    font = Pango.FontDescription.from_string('Sans')
+    font.set_absolute_size(size * Pango.SCALE)
+    font.set_weight(Pango.Weight.SEMIBOLD)
+    layout.set_font_description(font)
+    layout.set_alignment(Pango.Alignment.CENTER)
+    layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+    layout.set_ellipsize(Pango.EllipsizeMode.END)
+    layout.set_height(-2)
+    layout.set_width(int(width * .9) * Pango.SCALE)
+    layout.set_text(text, -1)
+    cr.save()
+    cr.set_source_rgba(*(v / 255 for v in color), alpha)
+    cr.move_to(width * .05, y)
+    PangoCairo.show_layout(cr, layout)
+    cr.restore()
+
+
 def draw_small(cr, width, y, text, size, color, alpha=1.0, align='center', x_pad=14):
     layout = PangoCairo.create_layout(cr)
     font = Pango.FontDescription.from_string('Sans')

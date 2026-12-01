@@ -643,7 +643,8 @@ def main():
     only = {int(i) for i in args.only.split(',') if i.strip()} if args.only else None
     flagged = [float(t) for t in tags(text).get('x-echotype-flagged', '').split(',') if t.strip()]
     output, report = align_lines(rows, vocals, mix, aligner, only, flagged)
-    header = {k: v for k, v in tags(text).items() if k in ('ar', 'ti', 'al', 'length')}
+    header = {k: v for k, v in tags(text).items() if k in ('ar', 'ti', 'al', 'length', 'x-echotype-lines')
+              or k.startswith(('x-echotype-tr-', 'x-echotype-ro-'))}
     body_lines = sum(1 for r in rows if r[1])
     if only is not None:
         previous = tags(text).get('x-echotype-timing', '')

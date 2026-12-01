@@ -165,11 +165,24 @@ def _attr(node, key):
     return next((v for k, v in node.attrib.items() if _local(k) == key), None)
 
 
+def _own_text(node):
+    """Text of a TTML line without its background / translation parts."""
+    if (_attr(node, 'role') or '') in ('x-bg', 'x-translation', 'x-roman'):
+        return ''
+    return (node.text or '') + ''.join(_own_text(child) + (child.tail or '') for child in node)
+
+
 def parse_ttml(text):
     """TTML -> (enhanced LRC text, word_timed). Raises ValueError if empty."""
     root = ET.fromstring(text)
     syllables = (_attr(root, 'timing') or '').lower() == 'syllable'
-    lines = []
+    lines, extra = [], []
+    keyed = {'tr': {}, 'ro': {}}   # Apple keeps these in the head, by line key
+    for node in root.iter():
+        kind = {'translation': 'tr', 'transliteration': 'ro'}.get(_local(node.tag))
+        for item in node if kind else ():
+            if _local(item.tag) == 'text' and item.get('for'):
+                keyed[kind].setdefault(item.get('for'), ' '.join(''.join(item.itertext()).split()))
     for paragraph in root.iter():
         if _local(paragraph.tag) != 'p':
             continue
@@ -208,12 +221,20 @@ def parse_ttml(text):
                 words.append((at, pending))
         else:
             words = [(t, v.strip()) for t, v in spans]
-        body = ' '.join(w for _, w in words) if words else ' '.join(''.join(paragraph.itertext()).split())
+        second = {kind: keyed[kind].get(_attr(paragraph, 'key') or '', '') for kind in keyed}
+        for node in paragraph.iter():
+            kind = {'x-translation': 'tr', 'x-roman': 'ro'}.get(_attr(node, 'role') or '')
+            if kind and not second[kind]:
+                second[kind] = ' '.join(''.join(node.itertext()).split())
+        body = ' '.join(w for _, w in words) if words else ' '.join(_own_text(paragraph).split())
         if body:
             lines.append((start, body, words, _xml_time(paragraph.get('end'))))
+            extra.append((start, second))
     if not lines:
         raise ValueError('No timed TTML lyrics')
-    return serialize(lines), any(row[2] for row in lines)
+    extra.sort(key=lambda row: round(row[0], 3))
+    tr, ro = ({i: row[kind] for i, (_, row) in enumerate(extra) if row[kind]} for kind in ('tr', 'ro'))
+    return with_second(serialize(lines), tr, ro), any(row[2] for row in lines)
 
 
 def parse_yrc(text):
@@ -264,3 +285,122 @@ def flagged(text):
     """Start times the aligner could not confirm ([x-echotype-flagged:])."""
     values = tags(text).get('x-echotype-flagged', '')
     return [float(v) for v in values.split(',') if v.strip()]
+
+
+# --- second line (translation / romanization) -------------------------------------
+# Kept as header tags keyed by the line's number, so re-timing a song keeps them:
+# [x-echotype-tr-3:...] is the translation of the fourth line, -ro- its romanization.
+# [x-echotype-lines:N] says how many lines there were; if that no longer fits
+# (someone edited the file), they are ignored rather than shown under wrong lines.
+
+SECOND = re.compile(r'^\[x-echotype-(tr|ro)-(\d+):(.*)\]\s*$', re.I)
+
+
+def second_lines(text):
+    """{'tr': {line number: text}, 'ro': {...}}"""
+    found = {'tr': {}, 'ro': {}}
+    for raw in text.splitlines():
+        match = SECOND.match(raw.strip())
+        if match:
+            found[match[1].lower()][int(match[2])] = match[3].strip()
+    if (found['tr'] or found['ro']) and tags(text).get('x-echotype-lines') != str(len(body_lines(text))):
+        return {'tr': {}, 'ro': {}}
+    return found
+
+
+def with_second(text, tr=None, ro=None):
+    """Add second lines ({line number: text}); existing ones are kept."""
+    have = second_lines(text)
+    tr, ro = {**(tr or {}), **have['tr']}, {**(ro or {}), **have['ro']}
+    if not tr and not ro:
+        return text
+    body = [raw for raw in text.splitlines()
+            if not SECOND.match(raw.strip()) and not raw.startswith('[x-echotype-lines:')]
+    extra = ['[x-echotype-lines:%d]' % len(body_lines(text))]
+    for kind, lines in (('tr', tr), ('ro', ro)):
+        extra += ['[x-echotype-%s-%d:%s]' % (kind, i, ' '.join(lines[i].split()))
+                  for i in sorted(lines) if lines[i].strip()]
+    return '\n'.join(extra + body) + '\n'
+
+
+def match_by_time(text, other, tolerance=.3):
+    """{line number: text} from another LRC timed like ``text``."""
+    available = [row for row in body_lines(other or '')]
+    found = {}
+    for index, (start, _, _) in enumerate(body_lines(text)):
+        best = min(available, key=lambda row: abs(row[0] - start), default=None)
+        if best and abs(best[0] - start) <= tolerance:
+            found[index] = best[1]
+    return found
+
+
+def split_bilingual(text):
+    """Many .lrc files repeat each time stamp with a translation (or a
+    romanization and a translation). Move those to second lines."""
+    rows = body_lines(text)
+    stamps = {}
+    for row in rows:
+        stamps.setdefault(row[0], []).append(row)
+    sizes = [len(group) for group in stamps.values()]
+    if len(sizes) < 4 or max(sizes) > 3 or sum(n > 1 for n in sizes) < .6 * len(sizes):
+        return text
+    if any(len({row[1] for row in group}) < len(group) for group in stamps.values()):
+        return text  # the same words twice is a duet or a broken file, not a translation
+    tr, ro, keep = {}, {}, set()
+    for index, group in enumerate(stamps.values()):
+        keep.add(id(group[0]))
+        if len(group) == 3:
+            ro[index], tr[index] = group[1][1], group[2][1]
+        elif len(group) == 2:
+            tr[index] = group[1][1]
+    header = [raw.strip() for raw in text.splitlines()
+              if TAG.match(raw.strip()) and not STAMP.match(raw.strip())
+              and not raw.strip().lower().startswith('[offset:')]
+    kept, first = [], {id(row) for row in rows if id(row) in keep}
+    ends = {row[0] for row in parse_lrc(text) if not row[1]}
+    for position, row in enumerate(rows):
+        if id(row) not in first:
+            continue
+        following = next((r[0] for r in rows[position + 1:] if r[0] > row[0]), None)
+        end = min((t for t in ends if t > row[0] and (following is None or t <= following)), default=None)
+        kept.append((row[0], row[1], row[2], end))
+    out = '\n'.join(header + [serialize(kept).rstrip('\n')]) + '\n'
+    return with_second(out, tr, ro)
+
+
+# --- export -----------------------------------------------------------------------
+
+EXPORTS = [('word', 'Word-timed lyrics (.lrc)', '.lrc'), ('line', 'Line-timed lyrics (.lrc)', '.lrc'),
+           ('srt', 'Subtitles (.srt)', '.srt'), ('txt', 'Plain text (.txt)', '.txt')]
+
+
+def export(text, kind, info=None, offset=0.0, duration=0.0):
+    """``text`` for use outside EchoType. ``info``: header tags (ti, ar, al).
+    ``offset``: the song's own correction in seconds, written into the times."""
+    def clean(body):
+        return ' '.join(body.replace('|', ' ').split())
+    rows = [(max(0.0, start + offset), clean(body),
+             [(max(0.0, t + offset), clean(w)) for t, w in words if clean(w)],
+             None if end is None else max(0.0, end + offset))
+            for start, body, words, end in lines_with_ends(text)]
+    if kind == 'txt':
+        return '\n'.join(body for _, body, _, _ in rows) + '\n'
+    if kind == 'srt':
+        def when(t):
+            ms = round(t * 1000)
+            return '%02d:%02d:%02d,%03d' % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+        out = []
+        for index, (start, body, words, end) in enumerate(rows):
+            following = rows[index + 1][0] if index + 1 < len(rows) else (
+                duration if duration > start else start + 5)
+            stop = min(end, following) if end is not None else min(
+                following, (words[-1][0] + 2.5) if words else following)
+            out.append('%d\n%s --> %s\n%s\n' % (index + 1, when(start), when(max(stop, start + .2)), body))
+        return '\n'.join(out)
+    header = {k: v for k, v in (info or {}).items() if v}
+    if duration:
+        header['length'] = '%d:%02d' % divmod(round(duration), 60)
+    header['re'] = 'EchoType'
+    if kind == 'line':
+        rows = [(start, body, [], end) for start, body, _, end in rows]
+    return serialize(rows, header)

@@ -156,6 +156,9 @@ Allow it under **Tab → Timing → Download language models**.
 | `Space` | Play / pause |
 | `←` `→` | Jump back / forward 5 seconds |
 | `[` `]` | Show this song's lyrics a little earlier / later (`R` resets) |
+| `{` `}` | The same for every song (`Shift`+`R` resets) |
+| `Y` | Second line: translation, romanized, off |
+| `X` | Export this song's lyrics |
 | `B` | Your lyrics library |
 | `E` | Fix this song's timing |
 | `L` | Open a lyrics file for this song |
@@ -177,13 +180,39 @@ library; other installs need the `gtk4-layer-shell` package. Some desktops hide
 layer-shell from sandboxed apps; if the Flatpak says widget mode is not
 available, use the install script instead.
 
+## Translated and romanized lines
+
+`Y` adds a smaller line under the words.
+
+- **Romanized** spells Cyrillic, Greek, Korean and kana in Latin letters, on
+  your computer. Japanese lines with kanji, and Chinese, only have it when the
+  lyrics source provides it.
+- **Translation** shows the one that comes with the lyrics: `.lrc` files that
+  repeat each time stamp with a translation, and TTML files. EchoType does not
+  translate songs itself.
+
+## Export
+
+`X` saves the lyrics of the current song as word-timed `.lrc`, line-timed
+`.lrc`, `.srt` subtitles or plain text. It suggests the song's own folder and
+file name, which is where other players look for lyrics. Your `[` `]`
+correction for the song is included.
+
+## Timing songs in advance
+
+**Tab → Timing → Time my music folder in advance** times songs you have not
+played yet, one at a time, while EchoType is open and plugged in. The song you
+are playing always goes first. Lyrics are looked up the same way as when you
+play the song, so titles and artists in your music folder are sent to the
+lyrics sources. Off unless you turn it on.
+
 ## Something's not right?
 
 **The lyrics are a bit early or late.**
 For one song, press `[` (earlier) or `]` (later) while it plays; each press
 moves the lyrics 0.1 seconds, and EchoType remembers it for that song. If
 *every* song is off by the same amount (Bluetooth headphones often cause
-this), set **Tab → Timing → Global offset** instead.
+this), press `{` or `}` instead, or set **Tab → Timing → Global offset**.
 
 Some players also report the wrong position. EchoType catches this by
 briefly listening to your speakers after you press play or skip, and

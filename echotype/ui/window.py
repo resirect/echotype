@@ -1,4 +1,6 @@
 """Main caption window (GTK4)."""
+import bisect
+import re
 import threading
 import time
 from pathlib import Path
@@ -10,7 +12,7 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from .. import capture, captions, colors, lrc, prealign, providers, store, sync, updates  # noqa: E402
+from .. import capture, captions, colors, lrc, prealign, providers, romanize, store, sync, updates  # noqa: E402
 from ..align.manager import AlignManager, pack_python  # noqa: E402
 from ..player import PlayerWatcher  # noqa: E402
 from . import render, widget  # noqa: E402
@@ -65,6 +67,7 @@ class Song:
         self.text = None
         self.source = ''
         self.track = captions.Track()
+        self.second = []         # (start, translation, romanization) per line
         self.status = 'Looking up lyrics…'
         self.instrumental = False
         self.capture = None      # WAV recorded from the system output (streamed songs)
@@ -95,6 +98,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.caption = ''
         self.fade = CaptionFade()
         self.align_status = ''
+        self.note, self.note_timer = '', None   # short on-screen message
         self.settings_window = None
         self.last_frame = None
         self.demo = demo
@@ -239,7 +243,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 except (ValueError, SyntaxError):
                     text = ''
             if text:
-                self.use_lyrics(song, text, 'File beside the song')
+                self.use_lyrics(song, lrc.split_bilingual(text), 'File beside the song')
                 return
         community = self.settings['community_sources']
 
@@ -262,7 +266,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             song.status = 'Instrumental'
         else:
             source = result.source.replace(' · cached', '')
-            text = self.with_header(result.text, source)
+            text = self.with_header(lrc.split_bilingual(result.text), source)
             store.save_library(song.metadata, text)
             self.use_lyrics(song, text, source)
         self.area.queue_draw()
@@ -293,6 +297,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not song or not song.text:
             return
         rows = lrc.parse_lrc(song.text)
+        extra = lrc.second_lines(song.text)
+        bodies = [row for row in rows if row[1]]
+        local = romanize.is_ukrainian(' '.join(row[1] for row in bodies))
+        song.second = [(row[0], extra['tr'].get(i, ''),
+                        extra['ro'].get(i, '') or romanize.romanize(row[1].replace('|', ' '), local))
+                       for i, row in enumerate(bodies)]
         song.track = captions.build(rows, song.duration, self.settings['words'],
                                     self.settings['manual_breaks'])
 
@@ -540,12 +550,49 @@ class CaptionWindow(Gtk.ApplicationWindow):
             render.draw_caption(cr, width, height, self.caption, s['font'], scale,
                                 s['letter_width'], .65 + .35 * ease, .5,
                                 s['motion_distance'] * (1 - progress) ** 3, color)
+            second = self.second_line()
+            if second:
+                size = max(11, min(34, height * scale * .17))
+                render.draw_second(cr, width, height * (.5 + scale / 2) + size * .9, second, size, color)
             return True
         if song and s['show_music'] and song.text and song.track.in_music(self.position() - self.offset()):
             render.draw_caption(cr, width, height, '(MUSIC)', s['font'], scale * s['music_scale'],
                                 s['letter_width'], .85, .5, 0.0, color)
             return True
         return False
+
+    def second_line(self):
+        """The translated or romanized line to show under the caption."""
+        song, mode = self.song, self.settings['second_line']
+        if not song or not self.caption or mode not in ('translation', 'romanized'):
+            return ''
+        index = bisect.bisect_right([row[0] for row in song.second],
+                                    self.position() - self.offset() + 1e-3) - 1
+        return song.second[index][1 if mode == 'translation' else 2] if index >= 0 else ''
+
+    def cycle_second_line(self):
+        modes = ['off', 'translation', 'romanized']
+        mode = modes[(modes.index(self.settings['second_line']) + 1) % 3
+                     if self.settings['second_line'] in modes else 0]
+        self.settings.set('second_line', mode)
+        note = {'off': 'Second line off', 'translation': 'Translation', 'romanized': 'Romanized'}[mode]
+        column = {'translation': 1, 'romanized': 2}.get(mode)
+        if column and self.song and self.song.text and not any(row[column] for row in self.song.second):
+            note += ': none for this song'
+        self.flash(note)
+
+    def flash(self, text):
+        """Show a short note at the top of the captions for a moment."""
+        self.note = text
+        if self.note_timer:
+            GLib.source_remove(self.note_timer)
+
+        def clear():
+            self.note, self.note_timer = '', None
+            self.area.queue_draw()
+            return False
+        self.note_timer = GLib.timeout_add(1800, clear)
+        self.area.queue_draw()
 
     # --- widget mode ----------------------------------------------------------
     def set_widget(self, on, remember=True):
@@ -587,6 +634,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             player = self.player
             render.draw_transport(cr, width, height, self.position(), song.duration,
                                   bool(player and player.playing) or self.demo, color)
+        if self.note:
+            render.draw_small(cr, width, 18, self.note, 14, color, .9)
         status = self.align_status or (song.status if song and song.text else '')
         if status and self.settings_window:
             render.draw_small(cr, width, 14, status, 11, color, .45, 'right')
@@ -643,6 +692,15 @@ class CaptionWindow(Gtk.ApplicationWindow):
             w.seek_by(-5)
         elif name == 'right' and w:
             w.seek_by(5)
+        elif name in ('braceleft', 'braceright') or (name == 'r' and state & Gdk.ModifierType.SHIFT_MASK):
+            value = 0.0 if name == 'r' else self.settings['global_offset'] + (
+                -.05 if name == 'braceleft' else .05)
+            self.settings.set('global_offset', round(max(-3.0, min(3.0, value)), 2))
+            self.flash('All songs %+.2f s' % self.settings['global_offset'])
+        elif name == 'y':
+            self.cycle_second_line()
+        elif name == 'x' and self.song and self.song.text:
+            self.export_lyrics()
         elif name in ('bracketleft', 'bracketright', 'r') and self.song:
             offsets = dict(self.settings['song_offsets'])
             if name == 'r':
@@ -652,6 +710,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 offsets[self.song.key] = round(value, 2)
             self.settings.set('song_offsets', offsets)
             self.align_status = 'song offset %+.1f s' % offsets.get(self.song.key, 0.0)
+            self.flash('This song %+.1f s' % offsets.get(self.song.key, 0.0))
         elif name == 'l':
             self.choose_lyrics_file()
         elif name == 'a' and self.song:
@@ -863,13 +922,61 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if not lrc.parse_lrc(text):
                 self.align_status = 'that file has no timed lyrics'
                 return
-            text = self.with_header(text, 'file ' + path.name)
+            text = self.with_header(lrc.split_bilingual(text), 'file ' + path.name)
             if not self.demo:
                 store.save_library(song.metadata, text)
             self.aligner.failed_marker(song.key).unlink(missing_ok=True)
             if song is self.song:
                 self.use_lyrics(song, text, 'file ' + path.name)
         dialog.open(self, None, chosen)
+
+    def export_lyrics(self):
+        song = self.song
+        if not song or not song.text:
+            return
+        dialog = Adw.AlertDialog(heading='Export lyrics', body=store.song_label(song.metadata),
+                                 prefer_wide_layout=False)
+        dialog.add_response('cancel', 'Cancel')
+        for kind, label, _ in lrc.EXPORTS:
+            dialog.add_response(kind, label)
+        dialog.set_close_response('cancel')
+
+        def answered(dialog, result):
+            kind = dialog.choose_finish(result)
+            if kind != 'cancel':
+                self.save_export(song, kind)
+        dialog.choose(self, None, answered)
+
+    def export_text(self, song, kind):
+        info = {'ti': str(song.metadata.get('xesam:title') or ''), 'ar': store.artist_text(song.metadata),
+                'al': str(song.metadata.get('xesam:album') or '')}
+        return lrc.export(song.text, kind, info, self.settings['song_offsets'].get(song.key, 0.0),
+                          song.duration)
+
+    def save_export(self, song, kind):
+        suffix = next(end for value, _, end in lrc.EXPORTS if value == kind)
+        dialog = Gtk.FileDialog(title='Export lyrics')
+        if song.audio:
+            # Named like the song and beside it: where music players look for lyrics.
+            dialog.set_initial_folder(Gio.File.new_for_path(str(Path(song.audio).parent)))
+            dialog.set_initial_name(Path(song.audio).stem + suffix)
+        else:
+            dialog.set_initial_name(re.sub(r'[/\0]', '_', store.song_label(song.metadata)) + suffix)
+
+        def chosen(dialog, result):
+            try:
+                target = dialog.save_finish(result)
+            except GLib.Error:
+                return
+            try:
+                # Not atomic_write: file-chooser portals only open the chosen name.
+                target.replace_contents(self.export_text(song, kind).encode(), None, False,
+                                        Gio.FileCreateFlags.NONE, None)
+            except GLib.Error as error:
+                self.flash('Could not save: ' + error.message)
+                return
+            self.flash('Saved ' + target.get_basename())
+        dialog.save(self, None, chosen)
 
     # --- updates --------------------------------------------------------------
     def show_update(self):

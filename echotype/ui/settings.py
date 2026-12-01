@@ -129,6 +129,8 @@ class SettingsPanel(Adw.Bin):
         look.add(self.switch('Show (MUSIC) in instrumental breaks', 'show_music',
                              after=music_size.set_sensitive))
         look.add(music_size)
+        look.add(self.choice('Second line (Y)', 'second_line', [
+            ('off', 'Off'), ('translation', 'Translation'), ('romanized', 'Romanized')]))
         look.add(self.switch('Show play button and timer', 'show_progress', 'Key V'))
         page.add(look)
         window = Adw.PreferencesGroup(title='Window')
@@ -176,7 +178,8 @@ class SettingsPanel(Adw.Bin):
         page = Adw.PreferencesPage()
         offsets = Adw.PreferencesGroup(
             title='Offset', description='Positive values show lyrics later. Use the global offset for '
-                                        'audio latency (Bluetooth ≈ +0.2 s); [ and ] nudge the current song.')
+                                        'audio latency (Bluetooth ≈ +0.2 s). Keys: [ and ] nudge the current '
+                                        'song, { and } every song.')
         sync_row = self.switch('Check sync with the speakers', 'sync_check',
                                'After play, seek or a new song, listens to the sound output for 4 s and '
                                'matches it with the song file to correct players that report their '
@@ -276,6 +279,10 @@ class SettingsPanel(Adw.Bin):
         load = Adw.ButtonRow(title='Load lyrics file for this song (L)')
         load.connect('activated', lambda *_: self.main.choose_lyrics_file())
         files.add(load)
+        export = Adw.ButtonRow(title='Export lyrics of this song (X)')
+        export.connect('activated', lambda *_: self.main.export_lyrics())
+        export.set_sensitive(bool(self.main.song and self.main.song.text))
+        files.add(export)
         folder = Adw.ButtonRow(title='Open lyrics library folder')
         folder.connect('activated', lambda *_: Gtk.FileLauncher.new(
             Gio.File.new_for_path(str(store.library_dir()))).launch(self.main, None, None))

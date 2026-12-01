@@ -97,7 +97,7 @@ def prepare(path, community=False):
             if result.instrumental or not result.text:
                 return None
             source = result.source.replace(' · cached', '')
-            text = '[x-echotype-source:%s]\n%s\n' % (source, result.text)
+            text = '[x-echotype-source:%s]\n%s\n' % (source, lrc.split_bilingual(result.text))
             if result.word_timed:
                 store.save_library(metadata, text)
                 return None
