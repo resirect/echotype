@@ -41,7 +41,7 @@ Status of the 2.0 rebuild.
 - Widget, background timing, second line, export, CUDA and es/fr/de/it aligners (JamendoLyrics: own
   model better on 16 of 17 songs, worse on none; CUDA gives the same word times as the CPU).
 
-## Done (2.1, not released yet)
+## Done (2.1.0)
 - Desktop widget mode (`W`, `--widget`).
 - Stepped players (MPRIS position updated only every few seconds) no longer make the
   words jump back or run late; captions with a lone dash stay together.

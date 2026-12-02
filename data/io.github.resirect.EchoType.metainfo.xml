@@ -45,6 +45,27 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.1.0" date="2026-12-02">
+      <description>
+        <p>New:</p>
+        <ul>
+          <li>Karaoke mode (K): the whole line, lit up as it is sung</li>
+          <li>Desktop widget (W): only the words, above your windows or on the desktop</li>
+          <li>A second line with the translation or the romanized lyrics (Y)</li>
+          <li>Export lyrics as .lrc, .srt or text (X)</li>
+          <li>An offset per player for players that are always early or late, ( and )</li>
+          <li>Russian interface; shortcuts work on any keyboard layout</li>
+          <li>Word timing for Spanish, French, German and Italian, and on NVIDIA graphics cards</li>
+          <li>Optionally times your music folder in advance</li>
+          <li>Copy debug info for bug reports (no song names in it)</li>
+        </ul>
+        <p>Fixes:</p>
+        <ul>
+          <li>Words no longer jump back or run late with players that report their position only every few seconds</li>
+          <li>The sync check also works with players that resample the sound</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.0.4" date="2026-11-29">
       <description>
         <ul>
