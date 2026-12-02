@@ -1187,7 +1187,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 len(song.track.cues), ' · ' + self.align_status if self.align_status else '')))
         width = max(len(k) for k, _ in rows)
         text = '\n'.join('%s  %s' % (k.ljust(width), v) for k, v in rows)
-        return text + '\n\n' + eclog.tail(60) + '\n'
+        return eclog.scrub(text) + '\n\n' + eclog.tail(60) + '\n'
 
     def copy_debug_info(self):
         text = self.debug_info()

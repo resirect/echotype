@@ -141,7 +141,7 @@ def test_karaoke_sweep():
 
 def test_log_marks_an_unclean_exit(tmp_path, monkeypatch):
     monkeypatch.setenv('XDG_STATE_HOME', str(tmp_path))
-    monkeypatch.setattr(log, '_state', {'running': None, 'crashed_before': False, 'fault': None})
+    monkeypatch.setattr(log, '_state', {'running': None, 'crashed_before': False, 'fault': None, 'lock': None})
     handlers = list(log.LOGGER.handlers)
     try:
         log.setup('test')
@@ -150,10 +150,22 @@ def test_log_marks_an_unclean_exit(tmp_path, monkeypatch):
         log.finish()
         assert 'hello from the test' in log.tail()
         (tmp_path / 'echotype' / 'running').write_text('1')   # as if the last run died
-        monkeypatch.setattr(log, '_state', {'running': None, 'crashed_before': False, 'fault': None})
+        monkeypatch.setattr(log, '_state', {'running': None, 'crashed_before': False, 'fault': None, 'lock': None})
         log.setup('test')
         assert log.crashed_before()
         log.finish()
+        # A second start while one runs: no crash reported, marker left alone.
+        monkeypatch.setattr(log, '_state', {'running': None, 'crashed_before': False, 'fault': None, 'lock': None})
+        log.setup('test')
+        first = dict(log._state)
+        monkeypatch.setattr(log, '_state', {'running': None, 'crashed_before': False, 'fault': None, 'lock': None})
+        log.setup('test')
+        assert not log.crashed_before()
+        log.finish()
+        assert (tmp_path / 'echotype' / 'running').exists()
+        monkeypatch.setattr(log, '_state', first)
+        log.finish()
+        assert not (tmp_path / 'echotype' / 'running').exists()
     finally:
         for handler in log.LOGGER.handlers[:]:
             if handler not in handlers:
@@ -165,3 +177,20 @@ def test_log_marks_an_unclean_exit(tmp_path, monkeypatch):
         faulthandler.disable()
         sys.excepthook = sys.__excepthook__
         threading.excepthook = threading.__excepthook__
+
+
+def test_scrub_removes_song_paths_urls_and_home():
+    home = str(Path.home())
+    text = log.scrub('\n'.join([
+        "[Errno 2] No such file or directory: '%s/Music/Artist - Song Title.flac'" % home,
+        'File "%s/.local/lib/python3/site-packages/echotype/app.py", line 5' % home,
+        'Error opening /run/media/disk/Music/Artist - Song Title.mp3: bad',
+        'from aligned · file Artist - Song (live).lrc · cached',
+        'decode failed for file:///home/x/Music/a%20b.mp3 at https://lrclib.net/api/get?track_name=Secret',
+        'player clock +0.42 s, step 1/3 · Separating vocals',
+    ]))
+    for secret in ('Artist', 'Song Title', 'Secret', 'a%20b', home + '/'):
+        assert secret not in text
+    assert '~/.local/lib/python3/site-packages/echotype/app.py' in text
+    assert 'Error opening <path>: bad' in text and 'from aligned · file · cached' in text
+    assert 'https://lrclib.net/…' in text and 'step 1/3 · Separating vocals' in text

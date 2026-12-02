@@ -139,7 +139,7 @@ msgstr "Исправить тайминг"
 
 #: echotype/ui/fix.py:111
 msgid " · re-align needs the audio"
-msgstr " · для выравнивания нужен звук"
+msgstr " · нужен звук"
 
 #: echotype/ui/library.py:18 echotype/ui/window.py:325
 msgid "word timing"
@@ -215,7 +215,7 @@ msgstr "Сейчас играет"
 
 #: echotype/ui/settings.py:17
 msgid "Keep current size"
-msgstr "Оставить текущий размер"
+msgstr "Текущий"
 
 #: echotype/ui/settings.py:17
 msgid "Compact caption · 480 × 180"
@@ -511,7 +511,7 @@ msgstr "Выровнять эту песню сейчас (A)"
 
 #: echotype/ui/settings.py:276
 msgid "Undo last lyric change for this song"
-msgstr "Отменить последнее изменение текста этой песни"
+msgstr "Отменить изменение текста"
 
 #: echotype/ui/settings.py:282
 msgid "Time my music folder in advance"
@@ -631,11 +631,11 @@ msgstr "Изображения"
 
 #: echotype/ui/settings.py:90 echotype/ui/window.py:786
 msgid "A few big words"
-msgstr "Несколько крупных слов"
+msgstr "Крупные слова"
 
 #: echotype/ui/settings.py:90
 msgid "Whole line, karaoke"
-msgstr "Строка целиком, караоке"
+msgstr "Строка, караоке"
 
 #: echotype/ui/settings.py:163
 msgid "Restart EchoType to use it"
@@ -675,15 +675,15 @@ msgstr "Латиницей"
 
 #: echotype/ui/settings.py:292
 msgid "Base · fastest"
-msgstr "Base · самая быстрая"
+msgstr "Base · быстрая"
 
 #: echotype/ui/settings.py:292
 msgid "Small · balanced"
-msgstr "Small · сбалансированная"
+msgstr "Small · средняя"
 
 #: echotype/ui/settings.py:292
 msgid "Medium · best, slow"
-msgstr "Medium · лучшая, медленная"
+msgstr "Medium · точная"
 
 #: echotype/ui/settings.py:418
 msgid "Checking…"
