@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from echotype import captions, i18n, log
-from echotype.player import player_name
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC = re.compile(r'%[-+ #0]*\d*(?:\.\d+)?[sdf%]')
@@ -108,6 +107,8 @@ def test_shortcuts_work_on_a_russian_layout(keycode, typed, expected):
 
 
 def test_player_names():
+    pytest.importorskip('gi')
+    from echotype.player import player_name
     assert player_name('music_player') == 'Music Player'
     assert player_name('vlc') == 'VLC'
     assert player_name('spotify') == 'Spotify'

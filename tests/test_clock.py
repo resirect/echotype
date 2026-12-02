@@ -1,6 +1,7 @@
 """The caption clock against players that report Position in different ways."""
-import gi
+import pytest
 
+gi = pytest.importorskip('gi')     # the player talks D-Bus through Gio
 gi.require_version('Gio', '2.0')
 from echotype.player import Player  # noqa: E402
 

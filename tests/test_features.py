@@ -383,6 +383,7 @@ def test_sync_finds_inexact_mp3_seek_beyond_three_seconds():
 
 
 def test_update_notice_depends_on_version_install_and_dismissal():
+    pytest.importorskip('gi')
     from echotype import updates
     assert updates.newer('2.0.10', '2.0.9') and updates.newer('v2.1.0', '2.0.4')
     assert not updates.newer('2.0.4', '2.0.4') and not updates.newer('', '2.0.4')
@@ -412,6 +413,7 @@ def test_update_notice_depends_on_version_install_and_dismissal():
 
 
 def test_widget_positions_map_to_screen_edges():
+    pytest.importorskip('gi')
     from echotype.ui import widget
     assert widget.anchors('center') == [] and widget.anchors('bottom') == ['bottom']
     assert widget.anchors('top-left') == ['top', 'left']
@@ -420,6 +422,7 @@ def test_widget_positions_map_to_screen_edges():
 
 
 def test_prealign_only_takes_untouched_line_timed_lyrics(tmp_path):
+    pytest.importorskip('gi')
     from echotype import prealign
     line = '[00:01.00]hello there\n[00:03.00]again\n'
     assert prealign.needs_timing(line)
