@@ -2,7 +2,9 @@
 
 Position is not signalled by MPRIS, so it is interpolated from the last
 sample with the playback Rate, re-sampled every second, and snapped on
-``Seeked``. Players that report a stuck Position (Spotify's Linux client and
+``Seeked``. Some players refresh Position only every few seconds; a sample
+behind the clock is then just old, so the clock moves back only when samples
+stay behind for STALE_WINDOW (or are far behind: a seek nobody announced). Players that report a stuck Position (Spotify's Linux client and
 some browsers report 0) fall back to a local clock started at track change.
 """
 import time
@@ -13,6 +15,9 @@ PREFIX = 'org.mpris.MediaPlayer2.'
 PATH = '/org/mpris/MediaPlayer2'
 IFACE = 'org.mpris.MediaPlayer2.Player'
 POLL_MS = 1000
+FAST_POLL_MS = 250      # for players whose Position moves in steps
+STALE_WINDOW = 2.5      # seconds a lower Position must persist before the clock goes back
+STALE_MAX = 2.5         # further behind than this is a jump, taken at once
 # Proxies that mirror another player; following them would duplicate it.
 IGNORED = {PREFIX + 'playerctld'}
 # Animated-wallpaper programs that embed mpv/gstreamer and so show up as an
@@ -64,6 +69,10 @@ class Player:
         self.became_playing = 0.0
         self.zero_polls = 0
         self.clock_only = False
+        self.coarse = False         # Position only changes every few seconds
+        self.last_sample = None     # (time, position) of the last poll answer
+        self.behind_since = None    # since when samples are behind the clock
+        self.best = None            # freshest-looking of those samples
         # Seconds the reported position runs ahead of what is audible (see
         # sync.py); per kind of event ('track', 'seek', 'resume') the last
         # measured value is reused until a new check finishes.
@@ -98,6 +107,29 @@ class Player:
     def set_anchor(self, seconds, at=None):
         self.anchor_pos = max(0.0, seconds)
         self.anchor_t = at if at is not None else time.monotonic()
+        self.behind_since = self.best = None
+
+    def take_sample(self, seconds, at):
+        """Fold a polled Position (seconds, read at monotonic time *at*) into
+        the clock while playing."""
+        last, self.last_sample = self.last_sample, (at, seconds)
+        if last and seconds == last[1] and at - last[0] > .4:
+            self.coarse = True
+        rate = self.rate or 1.0
+        error = seconds - (self.anchor_pos + (at - self.anchor_t) * rate)
+        tolerance = .12 if self.coarse else .04
+        if error > tolerance or error < -STALE_MAX:
+            self.set_anchor(seconds, at)
+        elif error < -tolerance:
+            if self.behind_since is None:
+                self.behind_since, self.best = at, (at, seconds)
+            elif seconds - at * rate > self.best[1] - self.best[0] * rate:
+                self.best = (at, seconds)
+            if at - self.behind_since >= STALE_WINDOW:
+                t, value = self.best
+                self.set_anchor(value + (at - t) * rate, at)
+        else:
+            self.behind_since = self.best = None
 
 
 class PlayerWatcher:
@@ -125,7 +157,8 @@ class PlayerWatcher:
         self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
                       'ListNames', None, GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, 2000,
                       None, self._listed)
-        GLib.timeout_add(POLL_MS, self._poll)
+        self.ticks = 0
+        GLib.timeout_add(FAST_POLL_MS, self._poll)
 
     # --- discovery -----------------------------------------------------------
     def _listed(self, bus, result):
@@ -221,6 +254,7 @@ class PlayerWatcher:
             if player.trackid != before:
                 changed.add('track')
                 player.clock_only, player.zero_polls = False, 0
+                player.last_sample = None
                 player.sync_reset('track')
                 if 'Position' not in props:
                     player.set_anchor(0.0)
@@ -290,8 +324,12 @@ class PlayerWatcher:
 
     # --- position polling ----------------------------------------------------
     def _poll(self):
-        if self.active and self.active.playing:
-            self._request_position(self.active)
+        # Every second; four times a second for players that report Position
+        # in steps, so a fresh step is seen soon after it lands.
+        self.ticks += 1
+        player = self.active
+        if player and player.playing and (player.coarse or self.ticks % (POLL_MS // FAST_POLL_MS) == 0):
+            self._request_position(player)
         return True
 
     def _request_position(self, player):
@@ -322,11 +360,10 @@ class PlayerWatcher:
         else:
             player.zero_polls = 0
             player.clock_only = False
-        # Small jitter is ignored so the caption clock stays smooth.
-        midpoint = (sent + received) / 2
-        predicted = player.anchor_pos + (midpoint - player.anchor_t) * (player.rate if player.playing else 0)
-        if not player.playing or abs(predicted - seconds) > .04:
-            player.set_anchor(seconds, midpoint if player.playing else received)
+        if player.playing:
+            player.take_sample(seconds, (sent + received) / 2)
+        elif abs(player.anchor_pos - seconds) > .04:
+            player.set_anchor(seconds, received)
 
     # --- control -------------------------------------------------------------
     def _call(self, method, params=None):

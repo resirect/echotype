@@ -224,6 +224,9 @@ this), press `{` or `}` instead, or set **Tab → Timing → Global offset**.
 Some players also report the wrong position. EchoType catches this by
 briefly listening to your speakers after you press play or skip, and
 corrects itself. You'll see a note like "synced to speakers" at the bottom.
+This needs the song's file on your computer, so it can't check streamed
+songs. If a streamed song's words are early or late, press `[` or `]` for
+that song.
 
 **A few lines are timed wrong.**
 Press `E`. The panel lists every line: ✓ timed by EchoType, ! unsure,
@@ -293,7 +296,9 @@ In this order:
    unofficial endpoints that may break or object to third-party use.
 
 Players are found over MPRIS (D-Bus). Spotify's position sometimes stays at
-0; EchoType then uses its own clock.
+0; EchoType then uses its own clock. Some players update their position
+only every few seconds; EchoType notices, asks more often, and does not
+jump back to an old value.
 
 ### Word alignment
 

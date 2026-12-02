@@ -13,12 +13,36 @@ WORD_TIMEOUT = 2.5  # without an end marker, a caption clears this long after it
 VOWELS = re.compile(r'[aeiouyаеёиоуыэюяáéíóúàèìòùäöüœæøåіїє]+', re.I)
 
 
+def _bare(word):
+    """Punctuation alone, such as a dash or a comma with spaces around it."""
+    return word != '|' and not any(c.isalnum() for c in word)
+
+
+def attach_punctuation(tokens):
+    """Glue lone punctuation to the word before it (or after it, at the start),
+    so that "-" or "," never becomes a caption of its own."""
+    out, pending = [], ''
+    for at, word in tokens:
+        if _bare(word):
+            real = [i for i, (_, w) in enumerate(out) if w != '|']
+            if real:
+                t, last = out[real[-1]]
+                out[real[-1]] = (t, last + ('\u00a0' + word if word[:1] in '-–—' else word))
+            else:
+                pending += word
+            continue
+        if pending and word != '|':
+            word, pending = pending + word, ''
+        out.append((at, word))
+    return out
+
+
 def groups(tokens, count, manual=True):
     """Split (time, text) tokens into caption groups; '|' forces a break."""
     result, current = [], []
     explicit = manual and any('|' in text for _, text in tokens)
     for timestamp, text in tokens:
-        for part in re.findall(r'\||[^\s|]+', text):
+        for part in re.findall(r'\||[^ \t\n|]+', text):
             if part == '|':
                 if explicit and current:
                     result.append(current)
@@ -39,7 +63,7 @@ def _syllables(word):
 
 def estimate_words(start, end, text):
     """Line-only fallback: spread words by syllable weight over a plausible span."""
-    words = text.replace('|', ' | ').split()
+    words = [w for _, w in attach_punctuation([(0, w) for w in text.replace('|', ' | ').split()])]
     real = [w for w in words if w != '|']
     if not real:
         return []
@@ -108,6 +132,7 @@ def build(lines, duration, count=2, manual=True, upper=True):
                     tokens.append((tokens[-1][0] if tokens else start, '|'))
                 else:
                     tokens.append(next(timed, (start, part)))
+        tokens = attach_punctuation(tokens)
         for group in groups(tokens, count, manual):
             for i, (at, _) in enumerate(group):
                 caption = ' '.join(w for _, w in group[:i + 1])

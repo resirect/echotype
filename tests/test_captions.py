@@ -42,3 +42,16 @@ def test_groups_pipe_overrides_count():
 def test_intro_is_music():
     t = track('[00:12.00]late start\n')
     assert t.in_music(3.0)
+
+
+def test_lone_punctuation_is_never_a_caption():
+    from echotype import captions
+    assert captions.attach_punctuation([(1, 'бах'), (2, '-'), (3, 'бабах'), (4, ','), (5, 'эмо')]) == \
+        [(1, 'бах\u00a0-'), (3, 'бабах,'), (5, 'эмо')]
+    assert captions.attach_punctuation([(1, '—'), (2, 'hey')]) == [(2, '—hey')]
+    assert captions.attach_punctuation([(1, 'a'), (2, '|'), (3, '!')]) == [(1, 'a!'), (2, '|')]
+    track = captions.build([(0.0, 'бата - батальон эмо , да', [])], 10, count=1)
+    texts = [c[2] for c in track.cues]
+    assert texts == ['БАТА\u00a0-', 'БАТАЛЬОН', 'ЭМО,', 'ДА'], texts
+    timed = captions.build([(0.0, 'бах - бабах', [(0.0, 'бах'), (0.5, '-'), (1.0, 'бабах')])], 10, count=1)
+    assert [c[2] for c in timed.cues] == ['БАХ\u00a0-', 'БАБАХ']

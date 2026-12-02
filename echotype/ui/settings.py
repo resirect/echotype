@@ -187,10 +187,17 @@ class SettingsPanel(Adw.Bin):
         if not capture.available():
             sync_row.set_sensitive(False)
             sync_row.set_subtitle('Needs GStreamer "good" plugins (pulsesrc) or parec (pulseaudio-utils).')
+        song = self.main.song
+        if capture.available() and song and not song.audio:
+            sync_row.set_subtitle('Not for this song: it is streamed, and the check compares the sound with '
+                                  'the song\'s file. If its words are early or late, use [ and ] for this '
+                                  'song, or Align streamed songs below.')
         offsets.add(sync_row)
-        offsets.add(self.spin('Global offset (seconds)', 'global_offset', -3, 3, .05, 2))
+        offsets.add(self.spin('Global offset (seconds)', 'global_offset', -3, 3, .05, 2,
+                              'Every song. + if the words come too early, − if too late'))
         self.song_offset = Adw.SpinRow.new_with_range(-10, 10, .1)
         self.song_offset.set_title('This song (seconds)')
+        self.song_offset.set_subtitle('Keys [ and ]; for songs that are off by their own amount')
         self.song_offset.set_digits(1)
         song = self.main.song
         self.song_offset.set_value(self.s['song_offsets'].get(song.key, 0.0) if song else 0.0)

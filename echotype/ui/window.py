@@ -99,6 +99,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.fade = CaptionFade()
         self.align_status = ''
         self.note, self.note_timer = '', None   # short on-screen message
+        self.told_streamed = False
         self.settings_window = None
         self.last_frame = None
         self.demo = demo
@@ -179,7 +180,13 @@ class CaptionWindow(Gtk.ApplicationWindow):
     def schedule_sync(self, again=False, retries=2, delay=1200):
         player, song = self.player, self.song
         if (self.demo or not self.settings['sync_check'] or not player or not player.playing
-                or not player.sync_event or not song or not song.audio):
+                or not player.sync_event or not song):
+            return
+        if not song.audio:
+            if not self.told_streamed and player.sync_event in ('start', 'track'):
+                # Once per run: the speaker check cannot help with streamed songs.
+                self.told_streamed = True
+                self.flash('Streamed song: if the words are early or late, press [ or ]', 6000)
             return
         event, player.sync_event = player.sync_event, None
         token = self.sync_token = object()
@@ -581,7 +588,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             note += ': none for this song'
         self.flash(note)
 
-    def flash(self, text):
+    def flash(self, text, ms=1800):
         """Show a short note at the top of the captions for a moment."""
         self.note = text
         if self.note_timer:
@@ -591,7 +598,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.note, self.note_timer = '', None
             self.area.queue_draw()
             return False
-        self.note_timer = GLib.timeout_add(1800, clear)
+        self.note_timer = GLib.timeout_add(ms, clear)
         self.area.queue_draw()
 
     # --- widget mode ----------------------------------------------------------
