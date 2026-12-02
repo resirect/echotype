@@ -5,7 +5,8 @@
 ![EchoType showing "It'll be fine" in big yellow letters](data/screenshots/1-captions.png)
 
 EchoType opens a window that shows the lyrics of the current song a few big
-words at a time, lighting up each word as it is sung. It works with almost any
+words at a time, lighting up each word as it is sung, or the whole line with
+a karaoke sweep. It works with almost any
 music player on Linux, so you don't have to change how you listen. Put it on a
 second screen, keep it in a corner, or capture it in OBS for streams and
 videos.
@@ -15,6 +16,8 @@ videos.
 - Works on any Linux desktop: GNOME, KDE, Hyprland, Sway, X11…
 - Finds lyrics by itself, and can time every word to the singer's voice.
   This runs on your computer; your music is never uploaded.
+- In English and Russian (it follows your system; **Tab → Display →
+  Language** changes it).
 
 ## Install
 
@@ -160,9 +163,11 @@ German and Italian work without one, and get more exact with it.
 | `F` or double-click | Fullscreen (`Esc` leaves) |
 | `W` | Desktop widget (see below) |
 | `1` `2` `3` | Show 1, 2 or 3 words at a time |
+| `K` | Whole line with a karaoke sweep / a few big words |
 | `Space` | Play / pause |
 | `←` `→` | Jump back / forward 5 seconds |
 | `[` `]` | Show this song's lyrics a little earlier / later (`R` resets) |
+| `(` `)` | The same for every song from this player (`Ctrl`+`R` resets) |
 | `{` `}` | The same for every song (`Shift`+`R` resets) |
 | `Y` | Second line: translation, romanized, off |
 | `X` | Export this song's lyrics |
@@ -172,6 +177,17 @@ German and Italian work without one, and get more exact with it.
 | `A` | Time this song's words now |
 | `V` | Show / hide the play button and timer |
 | `Q` | Quit |
+
+Shortcuts work on any keyboard layout: with a Russian layout active, `Й` is
+still `Q`.
+
+## Karaoke mode
+
+Press `K` (or **Tab → Display → Caption style**) to show the whole line
+instead of a few big words. The sung part lights up, the word being sung
+fills from left to right, and the rest waits dimmed. When the screen is
+free, the next line appears a moment early so you can read ahead. Press `K`
+again to go back.
 
 ## Desktop widget
 
@@ -218,15 +234,25 @@ lyrics sources. Off unless you turn it on.
 **The lyrics are a bit early or late.**
 For one song, press `[` (earlier) or `]` (later) while it plays; each press
 moves the lyrics 0.1 seconds, and EchoType remembers it for that song. If
-*every* song is off by the same amount (Bluetooth headphones often cause
-this), press `{` or `}` instead, or set **Tab → Timing → Global offset**.
+every song from one player is off (some players buffer the sound), press `(`
+or `)`: EchoType remembers that for the player. If *every* song is off by the
+same amount (Bluetooth headphones often cause this), press `{` or `}`, or set
+**Tab → Timing → Global offset**.
 
 Some players also report the wrong position. EchoType catches this by
 briefly listening to your speakers after you press play or skip, and
 corrects itself. You'll see a note like "synced to speakers" at the bottom.
 This needs the song's file on your computer, so it can't check streamed
-songs. If a streamed song's words are early or late, press `[` or `]` for
-that song.
+songs. If a streamed song's words are early or late, press `(` or `)` for the
+player, or `[` or `]` for that song.
+
+**EchoType closed, or something else went wrong.**
+Open **Tab → Lyrics → Copy debug info** and paste it into a bug report. It
+lists the versions, your player, the settings that matter and the end of
+EchoType's log. It contains no song names; read it before you send it. The
+log itself is in `~/.local/state/echotype/` (in the Flatpak:
+`~/.var/app/io.github.resirect.EchoType/.local/state/echotype/`; **Open log
+folder** finds it).
 
 **A few lines are timed wrong.**
 Press `E`. The panel lists every line: ✓ timed by EchoType, ! unsure,
@@ -274,6 +300,9 @@ there too.
   thrown away immediately.
 - Downloads (the alignment pack and language models) only happen when you
   ask for them.
+- EchoType keeps a small log on your computer (`~/.local/state/echotype/`),
+  without song names. It is never sent anywhere; you can copy it into a bug
+  report yourself.
 - About once a day EchoType asks GitHub for the latest version number, so it
   can tell you when an update is out. Nothing about you or your music is
   sent; you can turn it off in Tab → Lyrics → **Check for updates**.
@@ -395,6 +424,8 @@ python data/icons/make_icons.py   # redraw the icons
 | `echotype/sync.py` | sync check against the sound output |
 | `echotype/colors.py` | album art / wallpaper / accent colours |
 | `echotype/ui/` | GTK4 window and side panels: settings, fix timing, library |
+| `echotype/i18n.py` | interface translations (`echotype/data/locale/*.po`) |
+| `echotype/log.py` | local log, crash marker, debug info |
 | `packaging/` | Flatpak manifest, AUR PKGBUILD |
 
 ## Credits

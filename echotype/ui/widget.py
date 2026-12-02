@@ -13,6 +13,7 @@ gi.require_version('Gtk', '4.0')
 from gi.repository import GLib, Gtk  # noqa: E402
 
 from . import render  # noqa: E402
+from ..i18n import _  # noqa: E402
 
 try:
     gi.require_version('Gtk4LayerShell', '1.0')
@@ -20,12 +21,12 @@ try:
 except (ImportError, ValueError):
     LayerShell = None
 
-POSITIONS = [('bottom', 'Bottom'), ('top', 'Top'), ('center', 'Centre'),
-             ('bottom-left', 'Bottom left'), ('bottom-right', 'Bottom right'),
-             ('top-left', 'Top left'), ('top-right', 'Top right')]
-LAYERS = [('top', 'Above windows'), ('desktop', 'On the desktop, behind windows')]
-UNSUPPORTED = ('This desktop cannot place widgets (it needs the layer-shell protocol and '
-               'gtk4-layer-shell; GNOME and X11 do not offer it)')
+POSITIONS = [('bottom', _('Bottom')), ('top', _('Top')), ('center', _('Centre')),
+             ('bottom-left', _('Bottom left')), ('bottom-right', _('Bottom right')),
+             ('top-left', _('Top left')), ('top-right', _('Top right'))]
+LAYERS = [('top', _('Above windows')), ('desktop', _('On the desktop, behind windows'))]
+UNSUPPORTED = (_('This desktop cannot place widgets (it needs the layer-shell protocol and '
+               'gtk4-layer-shell; GNOME and X11 do not offer it)'))
 
 
 def supported():
@@ -34,8 +35,8 @@ def supported():
 
 def why_not():
     if os.path.exists('/.flatpak-info'):
-        return ('Widget mode is not available here: this desktop does not offer it to Flatpak apps. '
-                'The install script version of EchoType can use it')
+        return (_('Widget mode is not available here: this desktop does not offer it to Flatpak apps. '
+                'The install script version of EchoType can use it'))
     return UNSUPPORTED
 
 
@@ -46,7 +47,7 @@ def anchors(position):
 
 class CaptionWidget(Gtk.Window):
     def __init__(self, main):
-        super().__init__(application=main.get_application(), title='EchoType widget', decorated=False)
+        super().__init__(application=main.get_application(), title=_('EchoType widget'), decorated=False)
         self.main = main
         self.add_css_class('echotype-widget')
         LayerShell.init_for_window(self)
@@ -62,7 +63,7 @@ class CaptionWidget(Gtk.Window):
         scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL)
         scroll.connect('scroll', self.scrolled)
         self.area.add_controller(scroll)
-        self.set_tooltip_text('Double-click or right-click: back to the window · Scroll: size')
+        self.set_tooltip_text(_('Double-click or right-click: back to the window · Scroll: size'))
         self.connect('close-request', lambda *_: (GLib.idle_add(main.close), False)[1])
         self.place()
 
@@ -118,6 +119,6 @@ class CaptionWidget(Gtk.Window):
         # A strip has no empty space to keep: twice the window's text share.
         if not main.draw_words(cr, width, height, color, min(.7, s['text_scale'] * 2)):
             if not main.song:
-                render.draw_small(cr, width, height * .5, 'Play a song', 14, color, .5)
+                render.draw_small(cr, width, height * .5, _('Play a song'), 14, color, .5)
             elif not main.song.text:
                 render.draw_small(cr, width, height * .5, main.song.status, 14, color, .5)

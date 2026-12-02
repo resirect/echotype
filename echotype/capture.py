@@ -18,6 +18,7 @@ import subprocess
 import threading
 import wave
 from pathlib import Path
+from .i18n import _
 
 RATE = 44100
 CHANNELS = 2
@@ -109,7 +110,7 @@ class Recorder:
     def start(self):
         sink = default_sink()
         if not sink:
-            self.error = 'no audio output found'
+            self.error = _('no audio output found')
             return False
         device = sink if sink.endswith('.monitor') else sink + '.monitor'
         Gst = _gst()
@@ -136,7 +137,7 @@ class Recorder:
                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
             threading.Thread(target=self._read_pipe, daemon=True).start()
             return True
-        self.error = 'install GStreamer "good" plugins or pulseaudio-utils (parec)'
+        self.error = _('install GStreamer "good" plugins or pulseaudio-utils (parec)')
         return False
 
     def stop(self):

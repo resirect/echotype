@@ -22,6 +22,7 @@ from pathlib import Path
 from gi.repository import Gio, GLib
 
 from . import APP_ID, HOMEPAGE, __version__
+from .i18n import _
 
 LATEST = 'https://api.github.com/repos/resirect/echotype/releases/latest'
 RELEASES = HOMEPAGE + '/releases/latest'
@@ -175,7 +176,7 @@ class UpdateChecker:
                 self.portal = 'installed'
             elif status == 3:
                 self.portal = 'failed'
-                self.error = info.get('error_message') or 'the update could not be installed'
+                self.error = info.get('error_message') or _('the update could not be installed')
             elif status == 1:   # nothing to do: already current
                 self.portal = 'installed' if self.portal == 'installing' else None
             self.on_change()
@@ -226,32 +227,32 @@ class UpdateChecker:
             return None
         version = self.latest['version'] if self.latest else ''
         url = self.latest['url'] if self.latest else RELEASES
-        name = 'EchoType ' + version if version else 'A new EchoType'
+        name = 'EchoType ' + version if version else _('A new EchoType')
         if self.portal == 'installing':
-            return {'text': 'Installing %s… %d%%' % (name, self.progress), 'action': None,
+            return {'text': _('Installing %s… %d%%') % (name, self.progress), 'action': None,
                     'version': version, 'url': url, 'busy': True}
         if self.portal == 'installed':
-            return {'text': '%s is installed. Restart to use it.' % name, 'action': 'restart',
+            return {'text': _('%s is installed. Restart to use it.') % name, 'action': 'restart',
                     'version': version or 'installed', 'url': url}
         if self.portal == 'failed':
             # Usually the desktop cannot show Flatpak's one-time "Update EchoType?"
             # question (e.g. a GNOME portal backend without GNOME Shell).
-            return {'text': 'The update could not be installed from here. Run this in a terminal '
-                            'instead: ' + UPDATE_COMMAND, 'action': 'copy', 'command': UPDATE_COMMAND,
+            return {'text': _('The update could not be installed from here. Run this in a terminal '
+                            'instead: ') + UPDATE_COMMAND, 'action': 'copy', 'command': UPDATE_COMMAND,
                     'version': version or 'failed', 'url': url}
         if self.portal == 'available':
-            return {'text': '%s is ready to install.' % name, 'action': 'update',
+            return {'text': _('%s is ready to install.') % name, 'action': 'update',
                     'version': version or 'flatpak', 'url': url}
         if not version:
             return None
         how = {
-            'flatpak': 'It arrives here by itself if you installed from the EchoType repository; '
-                       'otherwise download the new EchoType.flatpak.',
-            'package': 'Update it with your package manager (for example: yay -Syu).',
-            'checkout': 'Run "git pull" in the EchoType folder.',
-            'source': 'In the EchoType folder, run "git\u00a0pull", then install.sh again.',
+            'flatpak': _('It arrives here by itself if you installed from the EchoType repository; '
+                       'otherwise download the new EchoType.flatpak.'),
+            'package': _('Update it with your package manager (for example: yay -Syu).'),
+            'checkout': _('Run "git pull" in the EchoType folder.'),
+            'source': _('In the EchoType folder, run "git\u00a0pull", then install.sh again.'),
         }[self.kind]
-        return {'text': '%s is out. %s' % (name, how), 'action': 'open', 'version': version, 'url': url}
+        return {'text': _('%s is out. %s') % (name, how), 'action': 'open', 'version': version, 'url': url}
 
 
 if __name__ == '__main__':  # python -m echotype.updates: print what the check finds

@@ -2,6 +2,7 @@
 Type=Application
 Name=EchoType
 Comment=Live, word-synced lyrics for any music player
+Comment[ru]=Синхронный текст песен для любого плеера, слово в слово
 Exec=echotype
 Icon=io.github.resirect.EchoType
 Terminal=false

@@ -1,6 +1,9 @@
 """Main caption window (GTK4)."""
 import bisect
+import logging
+import os
 import re
+import sys
 import threading
 import time
 from pathlib import Path
@@ -12,10 +15,12 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from .. import capture, captions, colors, lrc, prealign, providers, romanize, store, sync, updates  # noqa: E402
+from .. import __version__, capture, captions, colors, i18n, lrc, prealign, providers, romanize, store, sync, updates  # noqa: E402
+from .. import log as eclog  # noqa: E402
 from ..align.manager import AlignManager, pack_python  # noqa: E402
-from ..player import PlayerWatcher  # noqa: E402
+from ..player import PlayerWatcher, player_name  # noqa: E402
 from . import render, widget  # noqa: E402
+from ..i18n import _  # noqa: E402
 
 CSS = b'''
 window.echotype, window.echotype > *, window.echotype-widget { background: transparent; }
@@ -36,6 +41,18 @@ window.echotype, window.echotype > *, window.echotype-widget { background: trans
 .update-notice label { font-size: 14px; }
 '''
 
+
+log = logging.getLogger('echotype.window')
+# Source names are saved inside the lyric files in English; shown translated.
+SOURCES = {'Library': _('Library'), 'File beside the song': _('File beside the song'),
+           'previous version': _('previous version'),
+           'transcribed by Whisper (may contain mistakes)': _('transcribed by Whisper (may contain mistakes)')}
+
+
+def source_label(source):
+    if source.startswith('aligned · '):
+        return _('aligned · ') + source_label(source[len('aligned · '):])
+    return SOURCES.get(source, source)
 
 class CaptionFade:
     """Short rise/fade for a new caption; adding a word never restarts it."""
@@ -68,7 +85,7 @@ class Song:
         self.source = ''
         self.track = captions.Track()
         self.second = []         # (start, translation, romanization) per line
-        self.status = 'Looking up lyrics…'
+        self.status = _('Looking up lyrics…')
         self.instrumental = False
         self.capture = None      # WAV recorded from the system output (streamed songs)
 
@@ -96,6 +113,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.set_child(self.split)
         self.song = None
         self.caption = ''
+        self.line = None        # karaoke mode: index into song.track.lines
         self.fade = CaptionFade()
         self.align_status = ''
         self.note, self.note_timer = '', None   # short on-screen message
@@ -140,6 +158,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.area.add_tick_callback(self.tick)
         self.refresh_color()
         GLib.timeout_add_seconds(20, self._color_timer)
+        if eclog.crashed_before() and not demo:
+            GLib.timeout_add(1500, lambda: self.flash(
+                _('EchoType closed unexpectedly last time. Tab → Lyrics → Copy debug info shows why.'), 8000))
         self.update_box = None
         self.updates = updates.UpdateChecker(settings, self.show_update)
         if not demo:
@@ -157,9 +178,14 @@ class CaptionWindow(Gtk.ApplicationWindow):
         player = self.player
         return player.position() if player else 0.0
 
+    def player_offset(self):
+        player = self.player
+        return self.settings['player_offsets'].get(player.identity, 0.0) if player else 0.0
+
     def offset(self):
         song = self.song.key if self.song else ''
-        return self.settings['global_offset'] + self.settings['song_offsets'].get(song, 0.0)
+        return (self.settings['global_offset'] + self.player_offset()
+                + self.settings['song_offsets'].get(song, 0.0))
 
     def on_player(self, kind):
         player = self.player
@@ -168,6 +194,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if not metadata.get('xesam:title') and not metadata.get('xesam:url'):
                 self.song = None
             elif not self.song or store.recording_key(metadata) != self.song.key:
+                log.info('new song from %s: %s, %s', player.identity,
+                         'local file' if store.local_audio(metadata) else 'stream',
+                         render.fmt(float(metadata.get('mpris:length') or 0) / 1e6))
                 self.finish_capture()
                 self.load_song(metadata)
                 self.refresh_color()
@@ -186,7 +215,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if not self.told_streamed and player.sync_event in ('start', 'track'):
                 # Once per run: the speaker check cannot help with streamed songs.
                 self.told_streamed = True
-                self.flash('Streamed song: if the words are early or late, press [ or ]', 6000)
+                self.flash(_('Streamed song: words early or late? ( ) for this player, [ ] for this song'), 6000)
             return
         event, player.sync_event = player.sync_event, None
         token = self.sync_token = object()
@@ -218,11 +247,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.schedule_sync(again, retries - 1, delay=300)
             return False
         if correction is not None:
+            log.info('sync check (%s): player clock %+.2f s', event, correction)
             player.correction = correction
             player.learned[event] = correction
             if abs(correction) >= .08:
-                self.align_status = 'synced to speakers (player clock %.2f s %s)' % (
-                    abs(correction), 'ahead' if correction > 0 else 'behind')
+                self.align_status = (_('synced to speakers (player clock %.2f s ahead)') if correction > 0 else
+                                     _('synced to speakers (player clock %.2f s behind)')) % abs(correction)
             self.update(immediate=True)
         if not again:  # check once more after the player's buffer has settled
             def later():
@@ -246,7 +276,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if text:
             if path.suffix == '.ttml':
                 try:
-                    text, _ = lrc.parse_ttml(text)
+                    text, _styles = lrc.parse_ttml(text)
                 except (ValueError, SyntaxError):
                     text = ''
             if text:
@@ -266,11 +296,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if song is not self.song:
             return False
         if error:
-            song.status = 'No synced lyrics found · press L to load a .lrc file'
+            log.info('no lyrics found: %s', error[:200])
+            song.status = _('No synced lyrics found · press L to load a .lrc file')
             self.maybe_transcribe(song)
         elif result.instrumental:
             song.instrumental = True
-            song.status = 'Instrumental'
+            song.status = _('Instrumental')
         else:
             source = result.source.replace(' · cached', '')
             text = self.with_header(lrc.split_bilingual(result.text), source)
@@ -288,10 +319,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         song.text, song.source = text, source
         self.rebuild()
         kind = lrc.timing_kind(text)
+        log.info('lyrics: %s timing, %d captions, from %s', kind, len(song.track.cues), source)
         legacy = lrc.legacy_alignment(text)
         aligned = 'x-echotype-timing' in lrc.tags(text) or ('[tool:' in text and not legacy)
-        song.status = {'word': 'word timing', 'mixed': 'mixed timing', 'line': 'line timing',
-                       'none': 'untimed lyrics'}[kind] + ' · ' + source
+        song.status = {'word': _('word timing'), 'mixed': _('mixed timing'), 'line': _('line timing'),
+                       'none': _('untimed lyrics')}[kind] + ' · ' + source_label(source)
         # 1.x word timing is often off by a second or more: measure it again.
         if align and (kind in ('line', 'mixed') or legacy) and not aligned:
             self.maybe_align(song)
@@ -329,7 +361,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self._pending_align = (song, mode, force)
             self.align_status = ''
         elif mode == 'align':
-            self.align_status = 'alignment pack not installed (Tab → Timing)'
+            self.align_status = _('alignment pack not installed (Tab → Timing)')
         return False
 
     def maybe_align(self, song, force=False):
@@ -341,7 +373,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if self.settings['capture_streams']:
                 self.start_capture(song)
             else:
-                self.align_status = ('streamed track · turn on "Align streamed songs" in Tab → Timing'
+                self.align_status = (_('streamed track · turn on "Align streamed songs" in Tab → Timing')
                                      if force else '')
             return
         if force:
@@ -349,7 +381,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if self.prealigner:
             self.prealigner.yield_to(song.key)
         if self.aligner.submit(song.key, self.align_audio(song), song.text, song.metadata):
-            self.align_status = 'aligning words…'
+            self.align_status = _('aligning words…')
 
     def maybe_transcribe(self, song, force=False):
         """No lyrics anywhere: let Whisper write them (opt-in)."""
@@ -358,7 +390,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not self.pack_ready(song, 'transcribe', force):
             return
         if 'transcription' not in self.aligner.features:
-            self.align_status = 'transcription needs a pack update (Tab → Timing)'
+            self.align_status = _('transcription needs a pack update (Tab → Timing)')
             return
         audio = self.align_audio(song)
         if not audio:
@@ -366,7 +398,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.start_capture(song, mode='transcribe')
             return
         if self.aligner.submit(song.key, audio, None, song.metadata, mode='transcribe'):
-            self.align_status = 'no lyrics found · transcribing the vocals…'
+            self.align_status = _('no lyrics found · transcribing the vocals…')
 
     # --- recording streamed songs -------------------------------------------------
     def start_capture(self, song, mode='align'):
@@ -376,7 +408,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if song.duration < 20:
             return
         if not capture.available():
-            self.align_status = 'recording needs GStreamer "good" plugins or parec'
+            self.align_status = _('recording needs GStreamer "good" plugins or parec')
             return
         recorder = capture.Recorder(song.key, song.duration,
                                     lambda: (self.position(), bool(self.player and self.player.playing
@@ -385,7 +417,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if recorder.start():
             self.recorder = recorder
         else:
-            self.align_status = 'recording failed: ' + (recorder.error or '')
+            self.align_status = _('recording failed: ') + (recorder.error or '')
 
     def finish_capture(self, submit=True):
         recorder, self.recorder = self.recorder, None
@@ -418,7 +450,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.welcome_setup(payload)
         elif kind == 'progress':
             if song and payload['key'] == song.key and payload.get('progress') is not None:
-                self.align_status = '%s %d%%' % (payload['stage'].lower(), payload['progress'] * 100)
+                self.align_status = '%s %d%%' % (_(payload['stage']).lower(), payload['progress'] * 100)
         elif kind == 'done':
             report = payload['report']
             mine = song and payload['key'] == song.key
@@ -430,19 +462,23 @@ class CaptionWindow(Gtk.ApplicationWindow):
             store.save_library(payload['metadata'], text)
             if self.prealigner:
                 self.prealigner.finished(payload['key'])
+            log.info('aligned: %s', {k: report.get(k) for k in ('aligned', 'kept', 'unsupported', 'language',
+                                                                    'device', 'seconds') if k in report})
             if mine:
                 total = report['aligned'] + report['kept'] + report['unsupported']
                 only = payload.get('only') or []
-                self.align_status = ('re-aligned %d of %d tapped lines' % (report['aligned'], len(only))
-                                     if only else 'aligned %d of %d lines' % (report['aligned'], total))
+                self.align_status = (_('re-aligned %d of %d tapped lines') % (report['aligned'], len(only))
+                                     if only else _('aligned %d of %d lines') % (report['aligned'], total))
                 self.use_lyrics(song, text, source, align=False)
         elif kind == 'failed':
+            log.warning('alignment failed: %s%s', payload.get('error') or '?',
+                        ' (model missing)' if payload.get('missing') else '')
             if song and payload['key'] == song.key:
                 if payload.get('missing'):
-                    self.align_status = (payload.get('error') or 'language model missing') + \
-                        ' · allow downloads in Tab → Timing'
+                    self.align_status = (payload.get('error') or _('language model missing')) + \
+                        _(' · allow downloads in Tab → Timing')
                 else:
-                    self.align_status = 'alignment failed: ' + (payload.get('error') or '')[:60]
+                    self.align_status = _('alignment failed: ') + (payload.get('error') or '')[:60]
         self.area.queue_draw()
 
     # --- frame loop -----------------------------------------------------------
@@ -473,53 +509,58 @@ class CaptionWindow(Gtk.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, halign=Gtk.Align.CENTER,
                       valign=Gtk.Align.CENTER, css_classes=['echotype-welcome'])
         box.append(Gtk.Label(label='ECHOTYPE', css_classes=['welcome-title']))
-        box.append(Gtk.Label(label='Play a song in any music player.\nIts lyrics appear here, a few big words at a time.',
+        box.append(Gtk.Label(label=_('Play a song in any music player.\nIts lyrics appear here, a few big words at a time.'),
                              justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=60,
                              css_classes=['welcome-text']))
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, halign=Gtk.Align.CENTER,
                        css_classes=['welcome-card'])
         self.welcome_note = Gtk.Label(
-            label='Want every word to light up exactly when it is sung? Word timing runs on '
-                  'this computer and needs a one-time 1.5 GB download.',
+            label=_('Want every word to light up exactly when it is sung? Word timing runs on '
+                  'this computer and needs a one-time 1.5 GB download.'),
             justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=52)
         card.append(self.welcome_note)
-        self.welcome_button = Gtk.Button(label='Set up word timing', halign=Gtk.Align.CENTER,
+        self.welcome_button = Gtk.Button(label=_('Set up word timing'), halign=Gtk.Align.CENTER,
                                          css_classes=['suggested-action', 'pill'])
         self.welcome_button.connect('clicked', self.welcome_install)
         card.append(self.welcome_button)
         card.set_visible(not pack_python(self.settings))
         box.append(card)
-        box.append(Gtk.Label(label='Tab  settings   ·   B  lyrics library   ·   F  fullscreen   ·   Q  quit',
+        box.append(Gtk.Label(label=_('Tab  settings   ·   B  lyrics library   ·   F  fullscreen   ·   Q  quit'),
                              css_classes=['welcome-hints']))
         return box
 
     def welcome_install(self, button):
         button.set_sensitive(False)
-        self.welcome_note.set_label('Starting the download…')
+        self.welcome_note.set_label(_('Starting the download…'))
         self.aligner.install()
 
     def welcome_setup(self, payload):
         """Show alignment pack setup progress in the welcome card."""
         if payload.get('error'):
-            self.welcome_note.set_label('Setup failed: %s' % payload['error'])
-            self.welcome_button.set_label('Try again')
+            self.welcome_note.set_label(_('Setup failed: %s') % payload['error'])
+            self.welcome_button.set_label(_('Try again'))
             self.welcome_button.set_sensitive(True)
         elif payload.get('stage'):
-            self.welcome_note.set_label('Setting up word timing, step %d of %d:\n%s…'
+            self.welcome_note.set_label(_('Setting up word timing, step %d of %d:\n%s…')
                                         % (payload['step'], payload['steps'], payload['stage']))
         elif payload.get('done'):
-            self.welcome_note.set_label('Word timing is ready. Songs are timed automatically the first '
-                                        'time you play them, in the background (a few minutes each).')
+            self.welcome_note.set_label(_('Word timing is ready. Songs are timed automatically the first '
+                                        'time you play them, in the background (a few minutes each).'))
             self.welcome_button.set_visible(False)
         elif payload.get('checked'):
-            self.welcome_note.set_label('The download finished, but word timing does not start. '
-                                        'Open settings (Tab) → Timing to reinstall it.')
+            self.welcome_note.set_label(_('The download finished, but word timing does not start. '
+                                        'Open settings (Tab) → Timing to reinstall it.'))
             self.welcome_button.set_visible(False)
 
     def update(self, immediate=False):
         song = self.song
         position = self.position() - self.offset()
-        caption = song.track.at(position) if song else ''
+        self.line = None
+        if song and self.settings['caption_mode'] == 'line':
+            self.line = song.track.line_at(position)
+            caption = ' '.join(w for _t, w in song.track.lines[self.line][3]) if self.line is not None else ''
+        else:
+            caption = song.track.at(position) if song else ''
         now = time.monotonic()
         self.fade.change(caption, now, immediate)
         self.caption = caption
@@ -527,18 +568,18 @@ class CaptionWindow(Gtk.ApplicationWindow):
         frame = (caption, round(self.fade.progress(now, self.settings['motion_seconds']), 2),
                  int(self.position()), bool(player and player.playing),
                  song.track.in_music(position) if song else False, self.align_status,
-                 song.status if song else '')
+                 song.status if song else '', round(position, 2) if self.line is not None else None)
         if self.fix_window:
             self.fix_window.follow(position)
         recorder = self.recorder
         if recorder and recorder.song is song:
-            status = 'recording for alignment %d%%' % (100 * recorder.coverage)
+            status = _('recording for alignment %d%%') % (100 * recorder.coverage)
             if recorder.error:
-                status = 'recording failed: ' + recorder.error
+                status = _('recording failed: ') + recorder.error
             self.align_status = status
             if song.duration and self.position() > song.duration - 1.5 and recorder.ready():
                 self.finish_capture()
-                self.align_status = 'aligning recorded song…'
+                self.align_status = _('aligning recorded song…')
         if frame != self.last_frame:
             self.last_frame = frame
             self.area.queue_draw()
@@ -554,16 +595,22 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if self.caption:
             progress = self.fade.progress(time.monotonic(), s['motion_seconds'])
             ease = progress * progress * (3 - 2 * progress)
-            render.draw_caption(cr, width, height, self.caption, s['font'], scale,
-                                s['letter_width'], .65 + .35 * ease, .5,
-                                s['motion_distance'] * (1 - progress) ** 3, color)
+            lift = s['motion_distance'] * (1 - progress) ** 3
+            line = song.track.lines[self.line] if song and self.line is not None else None
+            if line:
+                bottom = render.draw_line(cr, width, height, line[3], self.position() - self.offset(), line[2],
+                                          s['font'], scale, s['letter_width'], .65 + .35 * ease, lift, color)
+            else:
+                render.draw_caption(cr, width, height, self.caption, s['font'], scale,
+                                    s['letter_width'], .65 + .35 * ease, .5, lift, color)
+                bottom = height * (.5 + scale / 2)
             second = self.second_line()
             if second:
                 size = max(11, min(34, height * scale * .17))
-                render.draw_second(cr, width, height * (.5 + scale / 2) + size * .9, second, size, color)
+                render.draw_second(cr, width, bottom + size * .9, second, size, color)
             return True
         if song and s['show_music'] and song.text and song.track.in_music(self.position() - self.offset()):
-            render.draw_caption(cr, width, height, '(MUSIC)', s['font'], scale * s['music_scale'],
+            render.draw_caption(cr, width, height, _('(MUSIC)'), s['font'], scale * s['music_scale'],
                                 s['letter_width'], .85, .5, 0.0, color)
             return True
         return False
@@ -573,8 +620,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
         song, mode = self.song, self.settings['second_line']
         if not song or not self.caption or mode not in ('translation', 'romanized'):
             return ''
-        index = bisect.bisect_right([row[0] for row in song.second],
-                                    self.position() - self.offset() + 1e-3) - 1
+        at = self.position() - self.offset()
+        if self.line is not None:   # karaoke: the shown line, also while it shows early
+            at = song.track.lines[self.line][1]
+        index = bisect.bisect_right([row[0] for row in song.second], at + 1e-3) - 1
         return song.second[index][1 if mode == 'translation' else 2] if index >= 0 else ''
 
     def cycle_second_line(self):
@@ -582,10 +631,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
         mode = modes[(modes.index(self.settings['second_line']) + 1) % 3
                      if self.settings['second_line'] in modes else 0]
         self.settings.set('second_line', mode)
-        note = {'off': 'Second line off', 'translation': 'Translation', 'romanized': 'Romanized'}[mode]
+        note = {'off': _('Second line off'), 'translation': _('Translation'), 'romanized': _('Romanized')}[mode]
         column = {'translation': 1, 'romanized': 2}.get(mode)
         if column and self.song and self.song.text and not any(row[column] for row in self.song.second):
-            note += ': none for this song'
+            note += _(': none for this song')
         self.flash(note)
 
     def flash(self, text, ms=1800):
@@ -633,7 +682,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             pass
         elif not song:
             if not self.welcome:
-                message = 'Play a song in any music player' if not self.player else 'Waiting for track info'
+                message = _('Play a song in any music player') if not self.player else _('Waiting for track info')
                 render.draw_small(cr, width, height * .5, message, 15, color, .6)
         elif not song.text:
             render.draw_small(cr, width, height * .5, song.status, 15, color, .6)
@@ -648,7 +697,20 @@ class CaptionWindow(Gtk.ApplicationWindow):
             render.draw_small(cr, width, 14, status, 11, color, .45, 'right')
 
     # --- input ----------------------------------------------------------------
+    def latin_keyval(self, keyval, keycode, state):
+        """The key as it is on the Latin layout, so the shortcuts work while a
+        Russian (or any non-Latin) layout is active: Й is still Q."""
+        if Gdk.keyval_to_unicode(keyval) < 128:
+            return keyval
+        display = self.get_display()
+        for group in range(4):
+            result = display.translate_key(keycode, state, group)
+            if result[0] and 0 < Gdk.keyval_to_unicode(result[1]) < 128:
+                return result[1]
+        return keyval
+
     def on_key(self, controller, keyval, keycode, state):
+        keyval = self.latin_keyval(keyval, keycode, state)
         name = (Gdk.keyval_name(keyval) or '').lower()
         w = self.watcher
         if self.panel_kind:
@@ -703,7 +765,25 @@ class CaptionWindow(Gtk.ApplicationWindow):
             value = 0.0 if name == 'r' else self.settings['global_offset'] + (
                 -.05 if name == 'braceleft' else .05)
             self.settings.set('global_offset', round(max(-3.0, min(3.0, value)), 2))
-            self.flash('All songs %+.2f s' % self.settings['global_offset'])
+            self.flash(_('All songs %+.2f s') % self.settings['global_offset'])
+        elif name in ('parenleft', 'parenright') or (name == 'r' and state & Gdk.ModifierType.CONTROL_MASK):
+            player = self.player
+            if not player:
+                return True
+            offsets = dict(self.settings['player_offsets'])
+            value = 0.0 if name == 'r' else offsets.get(player.identity, 0.0) + (
+                -.05 if name == 'parenleft' else .05)
+            offsets[player.identity] = round(max(-3.0, min(3.0, value)), 2)
+            if not offsets[player.identity]:
+                offsets.pop(player.identity)
+            self.settings.set('player_offsets', offsets)
+            self.flash(_('%s: %+.2f s') % (player_name(player.identity), self.player_offset()))
+            if self.settings_window:
+                self.settings_window.show_player_offset()
+        elif name == 'k':
+            mode = 'words' if self.settings['caption_mode'] == 'line' else 'line'
+            self.settings.set('caption_mode', mode)
+            self.flash(_('Whole line (karaoke)') if mode == 'line' else _('A few big words'))
         elif name == 'y':
             self.cycle_second_line()
         elif name == 'x' and self.song and self.song.text:
@@ -716,8 +796,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 value = offsets.get(self.song.key, 0.0) + (-.1 if name == 'bracketleft' else .1)
                 offsets[self.song.key] = round(value, 2)
             self.settings.set('song_offsets', offsets)
-            self.align_status = 'song offset %+.1f s' % offsets.get(self.song.key, 0.0)
-            self.flash('This song %+.1f s' % offsets.get(self.song.key, 0.0))
+            self.align_status = _('song offset %+.1f s') % offsets.get(self.song.key, 0.0)
+            self.flash(_('This song %+.1f s') % offsets.get(self.song.key, 0.0))
         elif name == 'l':
             self.choose_lyrics_file()
         elif name == 'a' and self.song:
@@ -855,7 +935,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.settings_window.update_color_rows()
             return
         metadata = self.song.metadata if self.song else {}
-        fallback = 'using the fixed colour'
+        fallback = _('using the fixed colour')
 
         def work():
             color, signature, note = None, None, None
@@ -866,31 +946,31 @@ class CaptionWindow(Gtk.ApplicationWindow):
                         art = colors.album_art(metadata, store.cache_dir() / 'art')
                         if art:
                             color, colourful = colors.image_color(art, style)
-                            note = ('From the album art' if colourful else
-                                    'Album art has no colour, so white')
+                            note = (_('From the album art') if colourful else
+                                    _('Album art has no colour, so white'))
                         else:
-                            note = 'No album art; ' + fallback
+                            note = _('No album art; ') + fallback
                 elif mode == 'wallpaper':
                     image = colors._path(s['wallpaper_image']) or colors.current_wallpaper()
                     signature = (mode, style, str(image), image.stat().st_mtime if image else 0)
                     if signature != self.color_signature or force:
                         if image:
                             color, colourful = colors.image_color(image, style)
-                            note = ('From ' + image.name if colourful else
-                                    image.name + ' has no colour, so white')
+                            note = (_('From ') + image.name if colourful else
+                                    image.name + _(' has no colour, so white'))
                         else:
-                            note = 'No wallpaper found; choose an image'
+                            note = _('No wallpaper found; choose an image')
                 elif mode == 'accent':
                     accent = colors.accent_color()
                     signature = (mode, style, tuple(accent or ()))
                     if signature != self.color_signature or force:
                         if accent:
                             color = colors.readable(accent, style)
-                            note = 'Your desktop\'s accent colour'
+                            note = _('Your desktop\'s accent colour')
                         else:
-                            note = 'Desktop has no accent colour; ' + fallback
+                            note = _('Desktop has no accent colour; ') + fallback
             except Exception:  # noqa: BLE001 - unreadable image etc.
-                color, note = None, 'Image unreadable; ' + fallback
+                color, note = None, _('Image unreadable; ') + fallback
             if note is not None or signature != self.color_signature:
                 GLib.idle_add(self._color_ready, signature, color, note)
         threading.Thread(target=work, daemon=True).start()
@@ -909,9 +989,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
     def choose_lyrics_file(self):
         if not self.song:
             return
-        dialog = Gtk.FileDialog(title='Load lyrics for this song')
+        dialog = Gtk.FileDialog(title=_('Load lyrics for this song'))
         filters = Gio.ListStore.new(Gtk.FileFilter)
-        lyric_filter = Gtk.FileFilter(name='Lyrics (.lrc, .elrc, .ttml)')
+        lyric_filter = Gtk.FileFilter(name=_('Lyrics (.lrc, .elrc, .ttml)'))
         for pattern in ('*.lrc', '*.elrc', '*.ttml', '*.LRC'):
             lyric_filter.add_pattern(pattern)
         filters.append(lyric_filter)
@@ -925,9 +1005,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 return
             text = path.read_text(encoding='utf-8', errors='replace')
             if path.suffix.lower() == '.ttml':
-                text, _ = lrc.parse_ttml(text)
+                text, _styles = lrc.parse_ttml(text)
             if not lrc.parse_lrc(text):
-                self.align_status = 'that file has no timed lyrics'
+                self.align_status = _('that file has no timed lyrics')
                 return
             text = self.with_header(lrc.split_bilingual(text), 'file ' + path.name)
             if not self.demo:
@@ -941,10 +1021,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
         song = self.song
         if not song or not song.text:
             return
-        dialog = Adw.AlertDialog(heading='Export lyrics', body=store.song_label(song.metadata),
+        dialog = Adw.AlertDialog(heading=_('Export lyrics'), body=store.song_label(song.metadata),
                                  prefer_wide_layout=False)
-        dialog.add_response('cancel', 'Cancel')
-        for kind, label, _ in lrc.EXPORTS:
+        dialog.add_response('cancel', _('Cancel'))
+        for kind, label, _suffix in lrc.EXPORTS:
             dialog.add_response(kind, label)
         dialog.set_close_response('cancel')
 
@@ -962,7 +1042,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def save_export(self, song, kind):
         suffix = next(end for value, _, end in lrc.EXPORTS if value == kind)
-        dialog = Gtk.FileDialog(title='Export lyrics')
+        dialog = Gtk.FileDialog(title=_('Export lyrics'))
         if song.audio:
             # Named like the song and beside it: where music players look for lyrics.
             dialog.set_initial_folder(Gio.File.new_for_path(str(Path(song.audio).parent)))
@@ -980,9 +1060,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 target.replace_contents(self.export_text(song, kind).encode(), None, False,
                                         Gio.FileCreateFlags.NONE, None)
             except GLib.Error as error:
-                self.flash('Could not save: ' + error.message)
+                self.flash(_('Could not save: ') + error.message)
                 return
-            self.flash('Saved ' + target.get_basename())
+            self.flash(_('Saved ') + target.get_basename())
         dialog.save(self, None, chosen)
 
     # --- updates --------------------------------------------------------------
@@ -998,7 +1078,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         label = Gtk.Label(label=notice['text'], wrap=True, xalign=0,
                           width_chars=min(len(notice['text']), 40), max_width_chars=60)
         box.append(label)
-        labels = {'update': 'Update', 'restart': 'Restart', 'open': 'What\'s new', 'copy': 'Copy command'}
+        labels = {'update': _('Update'), 'restart': _('Restart'), 'open': _('What\'s new'), 'copy': _('Copy command')}
         if notice['action']:
             button = Gtk.Button(label=labels[notice['action']], valign=Gtk.Align.CENTER,
                                 css_classes=['pill', 'suggested-action'] if notice['action'] != 'open'
@@ -1006,12 +1086,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
             button.connect('clicked', self.update_clicked, notice)
             box.append(button)
         if notice['action'] == 'update':
-            more = Gtk.Button(label='What\'s new', valign=Gtk.Align.CENTER, css_classes=['flat'])
+            more = Gtk.Button(label=_('What\'s new'), valign=Gtk.Align.CENTER, css_classes=['flat'])
             more.connect('clicked', self.update_clicked, dict(notice, action='open'))
             box.append(more)
         if not notice.get('busy'):
             close = Gtk.Button(icon_name='window-close-symbolic', valign=Gtk.Align.CENTER,
-                               css_classes=['flat', 'circular'], tooltip_text='Hide until the next version')
+                               css_classes=['flat', 'circular'], tooltip_text=_('Hide until the next version'))
             close.connect('clicked', self.update_dismissed, notice)
             box.append(close)
         self.update_box = box
@@ -1023,7 +1103,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if notice['action'] not in ('update', 'open') or notice['version'] == self.settings['update_notified']:
             return
         self.settings.set('update_notified', notice['version'])
-        message = Gio.Notification.new('EchoType update')
+        message = Gio.Notification.new(_('EchoType update'))
         message.set_body(notice['text'])
         try:
             self.get_application().send_notification('update', message)
@@ -1038,7 +1118,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.updates.install()
         elif action == 'copy':
             self.get_clipboard().set(notice['command'])
-            button.set_label('Copied')
+            button.set_label(_('Copied'))
         elif action == 'restart':
             if self.updates.restart():
                 self.close()
@@ -1063,6 +1143,56 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.aligner.cancel_all()
         self.settings.save()
         return False
+
+    # --- debug info -----------------------------------------------------------
+    def debug_info(self):
+        """A plain-text report for bug reports: versions, player, settings that
+        matter, the current song's lyrics state (no title or artist) and the
+        end of the log."""
+        s, song, player = self.settings, self.song, self.player
+        aligner = self.aligner
+        session = os.environ.get('XDG_SESSION_TYPE') or ('wayland' if os.environ.get('WAYLAND_DISPLAY') else 'x11')
+        rows = [
+            ('EchoType', '%s (%s)' % (__version__, updates.install_kind())),
+            ('Python', sys.version.split()[0]),
+            ('GTK / libadwaita', '%d.%d.%d / %d.%d.%d' % (
+                Gtk.get_major_version(), Gtk.get_minor_version(), Gtk.get_micro_version(),
+                Adw.get_major_version(), Adw.get_minor_version(), Adw.get_micro_version())),
+            ('Desktop', '%s, %s' % (os.environ.get('XDG_CURRENT_DESKTOP') or '?', session)),
+            ('Language', '%s (system %s)' % (i18n.language(), os.environ.get('LANG') or '?')),
+            ('Players', ', '.join(sorted(p.identity for p in self.watcher.players.values()))
+             if self.watcher else '-'),
+        ]
+        if player:
+            rows.append(('Following', '%s, %s, rate %.2f, position %s%s%s, sync correction %+.2f s' % (
+                player.identity, player.status, player.rate or 1.0, render.fmt(player.position()),
+                ', steps' if player.coarse else '', ', own clock' if player.clock_only else '',
+                player.correction)))
+        rows += [
+            ('Offsets', 'all songs %+.2f s, this player %+.2f s, this song %+.2f s' % (
+                s['global_offset'], self.player_offset(),
+                s['song_offsets'].get(song.key, 0.0) if song else 0.0)),
+            ('Alignment pack', {True: 'installed', False: 'not working', None: 'not installed',
+                                'checking': 'checking'}.get(aligner.verified, str(aligner.verified))
+             + (' · graphics card' if aligner.gpu else '')),
+            ('Speaker capture', 'available' if capture.available() else 'not available'),
+            ('Settings', ', '.join('%s=%s' % (k, s[k]) for k in (
+                'caption_mode', 'words', 'auto_align', 'sync_check', 'capture_streams', 'use_gpu',
+                'download_models', 'community_sources', 'second_line', 'widget', 'prealign'))),
+        ]
+        if song:
+            rows.append(('Song', '%s, %s, lyrics: %s · %s · %d captions%s' % (
+                'local file' if song.audio else 'stream', render.fmt(song.duration or 0),
+                lrc.timing_kind(song.text) if song.text else 'none', song.source or '-',
+                len(song.track.cues), ' · ' + self.align_status if self.align_status else '')))
+        width = max(len(k) for k, _ in rows)
+        text = '\n'.join('%s  %s' % (k.ljust(width), v) for k, v in rows)
+        return text + '\n\n' + eclog.tail(60) + '\n'
+
+    def copy_debug_info(self):
+        text = self.debug_info()
+        self.get_clipboard().set(text)
+        self.flash(_('Debug info copied. It has no song names; check it before sending.'), 4000)
 
     # --- demo -----------------------------------------------------------------
     def load_demo(self):

@@ -17,9 +17,10 @@ import subprocess
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from .i18n import _
 
 MODES = ('manual', 'album', 'wallpaper', 'accent')
-MODE_LABELS = ('Fixed colour', 'Album art', 'Wallpaper', 'System accent colour')
+MODE_LABELS = (_('Fixed colour'), _('Album art'), _('Wallpaper'), _('System accent colour'))
 STYLES = ('balanced', 'vibrant', 'soft', 'muted', 'monochrome')
 IMAGE_SUFFIXES = ('.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.tif', '.tiff', '.jxl', '.avif')
 

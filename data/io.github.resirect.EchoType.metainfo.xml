@@ -3,6 +3,7 @@
   <id>io.github.resirect.EchoType</id>
   <name>EchoType</name>
   <summary>Live, word-synced lyrics for any music player</summary>
+  <summary xml:lang="ru">Синхронный текст песен для любого плеера, слово в слово</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>CC0-1.0 AND OFL-1.1</project_license>
   <description>
@@ -16,6 +17,8 @@
       <li>Corrects players that report their position early or late</li>
       <li>Colours from the album cover, your wallpaper or your accent colour</li>
       <li>Fix any line by tapping along with the song</li>
+      <li>Karaoke mode: the whole line, swept as it is sung</li>
+      <li>English and Russian interface</li>
     </ul>
     <p>Your music is never uploaded: only the title, artist, album and length are sent
       to lyric services.</p>

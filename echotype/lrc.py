@@ -8,6 +8,7 @@ import math
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
+from .i18n import _
 
 STAMP = re.compile(r'\[(\d+):(\d+(?:\.\d+)?)\]')
 WORD = re.compile(r'<(\d+):(\d+(?:\.\d+)?)>([^<]*)')
@@ -327,7 +328,7 @@ def match_by_time(text, other, tolerance=.3):
     """{line number: text} from another LRC timed like ``text``."""
     available = [row for row in body_lines(other or '')]
     found = {}
-    for index, (start, _, _) in enumerate(body_lines(text)):
+    for index, (start, _text, _words) in enumerate(body_lines(text)):
         best = min(available, key=lambda row: abs(row[0] - start), default=None)
         if best and abs(best[0] - start) <= tolerance:
             found[index] = best[1]
@@ -370,8 +371,8 @@ def split_bilingual(text):
 
 # --- export -----------------------------------------------------------------------
 
-EXPORTS = [('word', 'Word-timed lyrics (.lrc)', '.lrc'), ('line', 'Line-timed lyrics (.lrc)', '.lrc'),
-           ('srt', 'Subtitles (.srt)', '.srt'), ('txt', 'Plain text (.txt)', '.txt')]
+EXPORTS = [('word', _('Word-timed lyrics (.lrc)'), '.lrc'), ('line', _('Line-timed lyrics (.lrc)'), '.lrc'),
+           ('srt', _('Subtitles (.srt)'), '.srt'), ('txt', _('Plain text (.txt)'), '.txt')]
 
 
 def export(text, kind, info=None, offset=0.0, duration=0.0):

@@ -41,6 +41,16 @@ Status of the 2.0 rebuild.
 - Widget, background timing, second line, export, CUDA and es/fr/de/it aligners (JamendoLyrics: own
   model better on 16 of 17 songs, worse on none; CUDA gives the same word times as the CPU).
 
+## Done (2.1, not released yet)
+- Desktop widget mode (`W`, `--widget`).
+- Stepped players (MPRIS position updated only every few seconds) no longer make the
+  words jump back or run late; captions with a lone dash stay together.
+- Karaoke mode (`K`): the whole line with a sweep, the next line shown early when free.
+- Per-player offset (`(` `)`, `Ctrl`+`R`), shown in Tab → Timing.
+- Russian interface (`echotype/data/locale/ru.po`, read at start, no build step);
+  shortcuts work on non-Latin keyboard layouts.
+- Local log, crash marker and "Copy debug info" (no song names).
+
 ## Next
 1. Publish: AUR package (registration was closed on 2026-11-28; the PKGBUILD is ready).
    Flathub is not an option: its policy forbids AI-generated manifests and submissions.

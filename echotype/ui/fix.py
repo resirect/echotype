@@ -13,9 +13,10 @@ from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 from .. import lrc, store  # noqa: E402
 from . import render  # noqa: E402
+from ..i18n import _  # noqa: E402
 
-MARKS = {'aligned': ('✓', 'Word timing measured'), 'flagged': ('!', 'Not confirmed: please tap'),
-         'line': ('·', 'Line timing only'), 'tapped': ('✎', 'Tapped by you')}
+MARKS = {'aligned': ('✓', _('Word timing measured')), 'flagged': ('!', _('Not confirmed: please tap')),
+         'line': ('·', _('Line timing only')), 'tapped': ('✎', _('Tapped by you'))}
 
 
 class FixPanel(Adw.Bin):
@@ -27,21 +28,21 @@ class FixPanel(Adw.Bin):
         self.current = None
         view = Adw.ToolbarView()
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
-        header.set_title_widget(Adw.WindowTitle(title='Fix timing', subtitle=store.song_label(song.metadata)))
-        undo = Gtk.Button(icon_name='edit-undo-symbolic', tooltip_text='Undo last change')
+        header.set_title_widget(Adw.WindowTitle(title=_('Fix timing'), subtitle=store.song_label(song.metadata)))
+        undo = Gtk.Button(icon_name='edit-undo-symbolic', tooltip_text=_('Undo last change'))
         undo.connect('clicked', self.on_undo)
         header.pack_start(undo)
-        done = Gtk.Button(icon_name='window-close-symbolic', tooltip_text='Close (E or Esc)')
+        done = Gtk.Button(icon_name='window-close-symbolic', tooltip_text=_('Close (E or Esc)'))
         done.connect('clicked', lambda *_: self.main.close_panel())
         header.pack_end(done)
         view.add_top_bar(header)
         bottom = Gtk.Box(spacing=6, margin_start=12, margin_end=12, margin_top=6, margin_bottom=8)
-        earlier = Gtk.Button(label='−0.1 s', tooltip_text='Move the selected line earlier')
-        later = Gtk.Button(label='+0.1 s', tooltip_text='Move the selected line later')
+        earlier = Gtk.Button(label=_('−0.1 s'), tooltip_text=_('Move the selected line earlier'))
+        later = Gtk.Button(label=_('+0.1 s'), tooltip_text=_('Move the selected line later'))
         earlier.connect('clicked', lambda *_: self.nudge(-.1))
         later.connect('clicked', lambda *_: self.nudge(.1))
-        self.realign = Gtk.Button(label='Re-align tapped', sensitive=False, hexpand=True,
-                                  halign=Gtk.Align.END, tooltip_text='Measure the words inside the lines you tapped')
+        self.realign = Gtk.Button(label=_('Re-align tapped'), sensitive=False, hexpand=True,
+                                  halign=Gtk.Align.END, tooltip_text=_('Measure the words inside the lines you tapped'))
         self.realign.add_css_class('suggested-action')
         self.realign.connect('clicked', self.on_realign)
         for button in (earlier, later, self.realign):
@@ -49,8 +50,8 @@ class FixPanel(Adw.Bin):
         view.add_bottom_bar(bottom)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         hint = Gtk.Label(wrap=True, xalign=0, margin_start=14, margin_end=14, margin_top=8, margin_bottom=8,
-                         label='Select a line, play, and press T when it starts. '
-                               'Double-click a line to hear it.')
+                         label=_('Select a line, play, and press T when it starts. '
+                               'Double-click a line to hear it.'))
         hint.add_css_class('dim-label')
         box.append(hint)
         self.list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
@@ -105,9 +106,9 @@ class FixPanel(Adw.Bin):
                       if round(r[0], 2) in flags and i not in self.tapped)
         audio = self.main.align_audio(self.song)
         self.realign.set_sensitive(bool(self.tapped and audio and self.main.aligner.available()))
-        self.status.set_label('%d lines · %d to check · %d tapped%s' % (
+        self.status.set_label(_('%d lines · %d to check · %d tapped%s') % (
             len(self.rows), flagged, len(self.tapped),
-            '' if audio else ' · re-align needs the audio'))
+            '' if audio else _(' · re-align needs the audio')))
         if selected is not None and selected < len(self.rows):
             self.select(selected)
         elif self.rows:
@@ -128,7 +129,7 @@ class FixPanel(Adw.Bin):
     def follow(self, position):
         """Highlight the line being sung (called from the main window tick)."""
         current = None
-        for index, (start, _, _) in enumerate(self.rows):
+        for index, (start, _text, _words) in enumerate(self.rows):
             if start <= position:
                 current = index
         if current == self.current:
@@ -177,7 +178,7 @@ class FixPanel(Adw.Bin):
             return
         if self.main.aligner.submit(self.song.key, audio, self.song.text, self.song.metadata,
                                     only=set(self.tapped)):
-            self.main.align_status = 'aligning %d tapped lines…' % len(self.tapped)
+            self.main.align_status = _('aligning %d tapped lines…') % len(self.tapped)
             self.tapped.clear()
             self.realign.set_sensitive(False)
 

@@ -42,6 +42,92 @@ def draw_caption(cr, width, height, text, font_name, text_scale=.3, letter_width
     cr.restore()
 
 
+def sweep(words, position, end):
+    """(index of the word being sung, how much of it is sung 0..1); index -1
+    before the first word. A word is swept over its time up to the next word,
+    at most MAX_WORD seconds."""
+    index = -1
+    for i, (at, _word) in enumerate(words):
+        if at <= position:
+            index = i
+        else:
+            break
+    if index < 0:
+        return -1, 0.0
+    start = words[index][0]
+    stop = words[index + 1][0] if index + 1 < len(words) else end
+    stop = min(stop, start + MAX_WORD)
+    if stop <= start:
+        return index, 1.0
+    return index, max(0.0, min(1.0, (position - start) / (stop - start)))
+
+
+MAX_WORD = 1.2   # seconds: longer gaps after a word do not slow its sweep
+
+
+def draw_line(cr, width, height, words, position, end, font_name, text_scale=.3, letter_width=.72,
+              alpha=1.0, offset_y=0.0, color=(230, 240, 245), dim=.32, max_rows=3):
+    """Karaoke: the whole line, wrapped and centred; sung words bright, the
+    current word swept left to right, the rest dim. Returns the bottom y."""
+    if not words:
+        return height / 2
+    text, spans = '', []
+    for _at, word in words:
+        if text:
+            text += ' '
+        begin = len(text.encode())
+        text += word
+        spans.append((begin, len(text.encode())))
+    layout = PangoCairo.create_layout(cr)
+    layout.set_font_description(font_description(font_name))
+    if font_name not in _capital_cache:
+        layout.set_text('H', -1)
+        _capital_cache[font_name] = layout.get_pixel_extents()[1]
+    capital = _capital_cache[font_name]
+    if not capital.height:
+        return height / 2
+    layout.set_text(text, -1)
+    layout.set_alignment(Pango.Alignment.CENTER)
+    layout.set_wrap(Pango.WrapMode.WORD_CHAR)
+    layout.set_spacing(int(-capital.height * .12 * Pango.SCALE))
+    scale = text_scale * .62
+    for _ in range(12):
+        sy = height * scale / capital.height
+        sx = sy * letter_width
+        layout.set_width(int(width * .9 / sx * Pango.SCALE))
+        _ink, rect = layout.get_pixel_extents()
+        if layout.get_line_count() <= max_rows and rect.height * sy <= height * .78:
+            break
+        scale *= .88
+    x = (width - layout.get_width() / Pango.SCALE * sx) / 2
+    top = height / 2 - (rect.y + rect.height / 2) * sy + offset_y
+    rgb = tuple(v / 255 for v in color)
+    cr.save()
+    cr.translate(x, top)
+    cr.scale(sx, sy)
+    cr.set_source_rgba(*rgb, alpha * dim)
+    PangoCairo.show_layout(cr, layout)
+    index, done = sweep(words, position, end)
+    if index >= 0:
+        begin, finish = spans[index]
+        first = layout.index_to_pos(begin)
+        last = layout.index_to_pos(max(begin, finish - 1))
+        left = first.x / Pango.SCALE
+        right = (last.x + last.width) / Pango.SCALE
+        boundary = left + (right - left) * done
+        row_top = first.y / Pango.SCALE
+        row_bottom = (first.y + first.height) / Pango.SCALE
+        big = layout.get_width() / Pango.SCALE + 10000
+        if row_top > rect.y:   # rows above the current one are all sung
+            cr.rectangle(-big, rect.y - 1000, 3 * big, row_top - rect.y + 1000)
+        cr.rectangle(-big, row_top, big + boundary, row_bottom - row_top)
+        cr.clip()
+        cr.set_source_rgba(*rgb, alpha)
+        PangoCairo.show_layout(cr, layout)
+    cr.restore()
+    return top + (rect.y + rect.height) * sy
+
+
 def draw_second(cr, width, y, text, size, color, alpha=.75):
     """A centred line (two at most) below the caption, growing downwards from y."""
     layout = PangoCairo.create_layout(cr)

@@ -52,6 +52,9 @@ DEFAULTS = {
     'fade_seconds': .12, 'motion_seconds': .18, 'motion_distance': 8,
     'global_offset': 0.0,          # seconds; + shows lyrics later (audio latency)
     'song_offsets': {},            # recording key -> seconds
+    'player_offsets': {},          # player (MPRIS name) -> seconds, e.g. one with a long buffer
+    'caption_mode': 'words',       # words (a few big words) | line (whole line, karaoke sweep)
+    'language': '',                # '' = the system's; see i18n.LANGUAGES
     'pinned_player': '',           # '' = follow whichever player is playing
     'community_sources': False,    # NetEase / Better Lyrics (unofficial, opt-in)
     'auto_align': True,            # align line-timed lyrics when the pack is installed
@@ -100,7 +103,7 @@ class Settings(dict):
         self.save()
 
     def reset(self):
-        keep = {k: self[k] for k in ('song_offsets', 'align_python')}
+        keep = {k: self[k] for k in ('song_offsets', 'player_offsets', 'align_python')}
         self.clear()
         self.update(DEFAULTS)
         self.update(keep)

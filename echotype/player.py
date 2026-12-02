@@ -7,10 +7,12 @@ behind the clock is then just old, so the clock moves back only when samples
 stay behind for STALE_WINDOW (or are far behind: a seek nobody announced). Players that report a stuck Position (Spotify's Linux client and
 some browsers report 0) fall back to a local clock started at track change.
 """
+import logging
 import time
 
 from gi.repository import Gio, GLib
 
+log = logging.getLogger('echotype.player')
 PREFIX = 'org.mpris.MediaPlayer2.'
 PATH = '/org/mpris/MediaPlayer2'
 IFACE = 'org.mpris.MediaPlayer2.Player'
@@ -53,6 +55,12 @@ def _plain(value):
     if isinstance(value, tuple):
         return [_plain(v) for v in value]
     return value
+
+
+def player_name(identity):
+    """'music_player' -> 'Music Player'; 'vlc' -> 'VLC'."""
+    words = identity.replace('_', ' ').replace('-', ' ').split()
+    return ' '.join(w.upper() if len(w) <= 3 else w[:1].upper() + w[1:] for w in words) or identity
 
 
 class Player:
@@ -113,12 +121,15 @@ class Player:
         """Fold a polled Position (seconds, read at monotonic time *at*) into
         the clock while playing."""
         last, self.last_sample = self.last_sample, (at, seconds)
-        if last and seconds == last[1] and at - last[0] > .4:
+        if last and seconds == last[1] and at - last[0] > .4 and not self.coarse:
             self.coarse = True
+            log.info('%s updates its position in steps; polling it faster', self.identity)
         rate = self.rate or 1.0
         error = seconds - (self.anchor_pos + (at - self.anchor_t) * rate)
         tolerance = .12 if self.coarse else .04
         if error > tolerance or error < -STALE_MAX:
+            if abs(error) > 1.5:
+                log.info('%s position jumped %+.1f s without a Seeked signal', self.identity, error)
             self.set_anchor(seconds, at)
         elif error < -tolerance:
             if self.behind_since is None:
@@ -318,6 +329,8 @@ class PlayerWatcher:
                 self.active = playing[-1]
             elif not (self.active and self.active.name in self.players):
                 self.active = players[0] if players else None
+        if self.active is not previous and self.active:
+            log.info('following %s', self.active.identity)
         if notify and self.active is not previous:
             self.revision += 1
             self.on_change('player')
@@ -356,6 +369,8 @@ class PlayerWatcher:
             if player.zero_polls >= 3 and received - player.became_playing > 2.5:
                 player.clock_only = True
             if player.clock_only:
+                if player.zero_polls == 3:
+                    log.info('%s reports position 0 while playing; using our own clock', player.identity)
                 return
         else:
             player.zero_polls = 0

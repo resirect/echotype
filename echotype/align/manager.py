@@ -16,6 +16,7 @@ from pathlib import Path
 from gi.repository import GLib
 
 from ..store import cache_dir, data_dir
+from ..i18n import _
 
 WORKER = Path(__file__).resolve().parent / 'worker.py'
 PACK_VERSION = '2'
@@ -136,12 +137,12 @@ class AlignManager:
         if gpu:
             commands = self.gpu_commands()
         if not commands:
-            self.on_event('setup', {'error': 'Install "uv" or Python 3.10–3.12 first.'})
+            self.on_event('setup', {'error': _('Install "uv" or Python 3.10–3.12 first.')})
             return
-        steps = (['Downloading graphics card support (about 3 GB)'] if gpu else
-                 ['Updating the pack'] if update else
-                 ['Creating environment', 'Installing PyTorch (CPU, ~800 MB download)',
-                  'Installing Demucs and Whisper'])
+        steps = ([_('Downloading graphics card support (about 3 GB)')] if gpu else
+                 [_('Updating the pack')] if update else
+                 [_('Creating environment'), _('Installing PyTorch (CPU, ~800 MB download)'),
+                  _('Installing Demucs and Whisper')])
 
         def run():
             for index, command in enumerate(commands):

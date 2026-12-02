@@ -1,6 +1,7 @@
 """Application entry point."""
 import argparse
 import ctypes
+import signal
 import sys
 from pathlib import Path
 
@@ -16,9 +17,10 @@ import gi  # noqa: E402
 gi.require_version('Gtk', '4.0')
 gi.require_version('Adw', '1')
 gi.require_version('PangoCairo', '1.0')
-from gi.repository import Adw, Gdk, Gio, Gtk, PangoCairo  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, PangoCairo  # noqa: E402
 
 from . import APP_ID, __version__  # noqa: E402
+from . import log  # noqa: E402
 from .store import Settings  # noqa: E402
 
 FONTS = Path(__file__).resolve().parent / 'data' / 'fonts'
@@ -71,7 +73,21 @@ def main(argv=None):
         settings.set('align_python', str(Path(args.align_python).expanduser()))
         print('Alignment pack Python set to', settings['align_python'])
         return 0
-    return App(args).run([sys.argv[0]])
+    log.setup(__version__)
+    app = App(args)
+
+    def quit_cleanly(*_):
+        # Logging out or `kill`: close like the window's own close does.
+        if app.window:
+            app.window.close()
+        app.quit()
+        return False
+    for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, number, quit_cleanly)
+    try:
+        return app.run([sys.argv[0]])
+    finally:
+        log.finish()
 
 
 if __name__ == '__main__':

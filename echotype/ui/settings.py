@@ -6,14 +6,18 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
 from .. import __version__, capture, colors, store  # noqa: E402
+from .. import i18n  # noqa: E402
+from .. import log as eclog  # noqa: E402
 from ..align.manager import nvidia_present, pack_python  # noqa: E402
 from . import widget  # noqa: E402
+from ..player import player_name  # noqa: E402
+from ..i18n import _  # noqa: E402
 
 
-SIZES = [('Keep current size', None), ('Compact caption · 480 × 180', (480, 180)),
-         ('Caption bar · 800 × 220', (800, 220)), ('Classic · 900 × 400', (900, 400)),
-         ('Wide video 16:9 · 960 × 540', (960, 540)), ('Square · 640 × 640', (640, 640)),
-         ('Portrait 9:16 · 405 × 720', (405, 720)), ('Large portrait 9:16 · 540 × 960', (540, 960))]
+SIZES = [(_('Keep current size'), None), (_('Compact caption · 480 × 180'), (480, 180)),
+         (_('Caption bar · 800 × 220'), (800, 220)), (_('Classic · 900 × 400'), (900, 400)),
+         (_('Wide video 16:9 · 960 × 540'), (960, 540)), (_('Square · 640 × 640'), (640, 640)),
+         (_('Portrait 9:16 · 405 × 720'), (405, 720)), (_('Large portrait 9:16 · 540 × 960'), (540, 960))]
 WHISPER = ['base', 'small', 'medium']
 
 
@@ -34,7 +38,7 @@ class SettingsPanel(Adw.Bin):
         stack = Adw.ViewStack()
         switcher.set_stack(stack)
         header.set_title_widget(switcher)
-        done = Gtk.Button(icon_name='window-close-symbolic', tooltip_text='Close settings (Tab or Esc)')
+        done = Gtk.Button(icon_name='window-close-symbolic', tooltip_text=_('Close settings (Tab or Esc)'))
         done.add_css_class('flat')
         done.connect('clicked', lambda *_: self.main.close_settings())
         header.pack_end(done)
@@ -42,9 +46,9 @@ class SettingsPanel(Adw.Bin):
         view.set_content(stack)
         self.set_child(view)
         self.add_css_class('echotype-settings')
-        stack.add_titled_with_icon(self.display_page(), 'display', 'Display', 'video-display-symbolic')
-        stack.add_titled_with_icon(self.timing_page(), 'timing', 'Timing', 'preferences-system-time-symbolic')
-        stack.add_titled_with_icon(self.sources_page(), 'sources', 'Lyrics', 'audio-x-generic-symbolic')
+        stack.add_titled_with_icon(self.display_page(), 'display', _('Display'), 'video-display-symbolic')
+        stack.add_titled_with_icon(self.timing_page(), 'timing', _('Timing'), 'preferences-system-time-symbolic')
+        stack.add_titled_with_icon(self.sources_page(), 'sources', _('Lyrics'), 'audio-x-generic-symbolic')
         if page:
             stack.set_visible_child_name(page)
         self.update_color_rows()
@@ -81,11 +85,17 @@ class SettingsPanel(Adw.Bin):
     # --- pages --------------------------------------------------------------
     def display_page(self):
         page = Adw.PreferencesPage()
-        look = Adw.PreferencesGroup(title='Captions')
-        look.add(self.spin('Words per caption', 'words', 1, 3, 1, 0, 'Keys 1 · 2 · 3', rebuild=True))
-        look.add(self.spin('Text height', 'text_scale', 10, 60, 1, 0, '% of window height', scale=100))
-        look.add(self.spin('Letter width', 'letter_width', 40, 120, 2, 0, '%', scale=100))
-        font_row = Adw.ActionRow(title='Font')
+        look = Adw.PreferencesGroup(title=_('Captions'))
+        style = self.choice(_('Caption style (K)'), 'caption_mode', [
+            ('words', _('A few big words')), ('line', _('Whole line, karaoke'))])
+        words = self.spin(_('Words per caption'), 'words', 1, 3, 1, 0, _('Keys 1 · 2 · 3'), rebuild=True)
+        words.set_sensitive(self.s['caption_mode'] == 'words')
+        style.connect('notify::selected', lambda r, _p: words.set_sensitive(r.get_selected() == 0))
+        look.add(style)
+        look.add(words)
+        look.add(self.spin(_('Text height'), 'text_scale', 10, 60, 1, 0, _('% of window height'), scale=100))
+        look.add(self.spin(_('Letter width'), 'letter_width', 40, 120, 2, 0, '%', scale=100))
+        font_row = Adw.ActionRow(title=_('Font'))
         font_button = Gtk.FontDialogButton(dialog=Gtk.FontDialog(), valign=Gtk.Align.CENTER,
                                             use_size=False, level=Gtk.FontLevel.FAMILY)
         font_button.set_use_size(False)
@@ -94,29 +104,29 @@ class SettingsPanel(Adw.Bin):
             'font', b.get_font_desc().get_family() or self.s['font']))
         font_row.add_suffix(font_button)
         look.add(font_row)
-        self.color_mode = Adw.ComboRow(title='Colour from', model=Gtk.StringList.new(list(colors.MODE_LABELS)))
+        self.color_mode = Adw.ComboRow(title=_('Colour from'), model=Gtk.StringList.new(list(colors.MODE_LABELS)))
         self.color_mode.set_selected(colors.MODES.index(self.s['color_mode'])
                                      if self.s['color_mode'] in colors.MODES else 0)
         self.color_mode.connect('notify::selected', self.color_mode_changed)
         look.add(self.color_mode)
-        self.color_style = Adw.ComboRow(title='Colour style',
+        self.color_style = Adw.ComboRow(title=_('Colour style'),
                                         model=Gtk.StringList.new([x.title() for x in colors.STYLES]))
         self.color_style.set_selected(colors.STYLES.index(self.s['color_style'])
                                       if self.s['color_style'] in colors.STYLES else 0)
         self.color_style.connect('notify::selected', lambda r, _: (
             self.s.set('color_style', colors.STYLES[r.get_selected()]), self.main.refresh_color(force=True)))
         look.add(self.color_style)
-        self.wallpaper_row = Adw.ActionRow(title='Wallpaper image')
-        pick = Gtk.Button(label='Choose…', valign=Gtk.Align.CENTER)
+        self.wallpaper_row = Adw.ActionRow(title=_('Wallpaper image'))
+        pick = Gtk.Button(label=_('Choose…'), valign=Gtk.Align.CENTER)
         pick.connect('clicked', self.choose_wallpaper)
         auto = Gtk.Button(icon_name='edit-clear-symbolic', valign=Gtk.Align.CENTER,
-                          tooltip_text='Detect the desktop wallpaper again')
+                          tooltip_text=_('Detect the desktop wallpaper again'))
         auto.add_css_class('flat')
         auto.connect('clicked', lambda *_: self.set_wallpaper(''))
         self.wallpaper_row.add_suffix(auto)
         self.wallpaper_row.add_suffix(pick)
         look.add(self.wallpaper_row)
-        color_row = Adw.ActionRow(title='Text colour')
+        color_row = Adw.ActionRow(title=_('Text colour'))
         self.color_row = color_row
         color_button = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(with_alpha=False), valign=Gtk.Align.CENTER)
         color_button.set_rgba(_rgba(self.s['color']))
@@ -124,23 +134,36 @@ class SettingsPanel(Adw.Bin):
             'color', [round(v * 255) for v in (b.get_rgba().red, b.get_rgba().green, b.get_rgba().blue)]))
         color_row.add_suffix(color_button)
         look.add(color_row)
-        music_size = self.spin('(MUSIC) size', 'music_scale', 20, 150, 5, 0, '% of caption height', scale=100)
+        music_size = self.spin(_('(MUSIC) size'), 'music_scale', 20, 150, 5, 0, _('% of caption height'), scale=100)
         music_size.set_sensitive(self.s['show_music'])
-        look.add(self.switch('Show (MUSIC) in instrumental breaks', 'show_music',
+        look.add(self.switch(_('Show (MUSIC) in instrumental breaks'), 'show_music',
                              after=music_size.set_sensitive))
         look.add(music_size)
-        look.add(self.choice('Second line (Y)', 'second_line', [
-            ('off', 'Off'), ('translation', 'Translation'), ('romanized', 'Romanized')]))
-        look.add(self.switch('Show play button and timer', 'show_progress', 'Key V'))
+        look.add(self.choice(_('Second line (Y)'), 'second_line', [
+            ('off', _('Off')), ('translation', _('Translation')), ('romanized', _('Romanized'))]))
+        look.add(self.switch(_('Show play button and timer'), 'show_progress', _('Key V')))
         page.add(look)
-        window = Adw.PreferencesGroup(title='Window')
-        window.add(self.spin('Background opacity', 'opacity', 0, 100, 2, 0, '%', scale=100))
-        size = Adw.ComboRow(title='Window size', model=Gtk.StringList.new([n for n, _ in SIZES]),
-                            subtitle='Tiling window managers may keep their own size; float the window '
-                                     'or use fullscreen (F) there.')
+        window = Adw.PreferencesGroup(title=_('Window'))
+        window.add(self.spin(_('Background opacity'), 'opacity', 0, 100, 2, 0, '%', scale=100))
+        size = Adw.ComboRow(title=_('Window size'), model=Gtk.StringList.new([n for n, _ in SIZES]),
+                            subtitle=_('Tiling window managers may keep their own size; float the window '
+                                     'or use fullscreen (F) there.'))
         size.connect('notify::selected', self.size_chosen)
         window.add(size)
-        reset = Adw.ButtonRow(title='Reset all settings')
+        codes = [''] + list(i18n.LANGUAGES)
+        language = Adw.ComboRow(title=_('Language'), model=Gtk.StringList.new(
+            [_('System (%s)') % i18n.LANGUAGES.get(i18n.system_language(), 'English')]
+            + list(i18n.LANGUAGES.values())))
+        language.set_selected(codes.index(self.s['language']) if self.s['language'] in codes else 0)
+
+        def language_chosen(row, _p):
+            code = codes[row.get_selected()]
+            if code != self.s['language']:
+                self.s.set('language', code)
+                row.set_subtitle(_('Restart EchoType to use it'))
+        language.connect('notify::selected', language_chosen)
+        window.add(language)
+        reset = Adw.ButtonRow(title=_('Reset all settings'))
         reset.add_css_class('destructive-action')
         reset.connect('activated', self.reset)
         window.add(reset)
@@ -150,21 +173,21 @@ class SettingsPanel(Adw.Bin):
 
     def widget_group(self):
         group = Adw.PreferencesGroup(
-            title='Widget',
-            description='A borderless strip with only the words. Double-click or right-click it to '
-                        'come back here; scroll over it to resize.')
+            title=_('Widget'),
+            description=_('A borderless strip with only the words. Double-click or right-click it to '
+                        'come back here; scroll over it to resize.'))
         if not widget.supported():
             group.set_description(widget.why_not() + '.')
             return group
-        show = Adw.ButtonRow(title='Show as widget (W)')
+        show = Adw.ButtonRow(title=_('Show as widget (W)'))
         show.connect('activated', lambda *_: self.main.set_widget(True))
         group.add(show)
-        group.add(self.choice('Layer', 'widget_layer', widget.LAYERS))
-        group.add(self.choice('Position', 'widget_position', widget.POSITIONS))
-        group.add(self.spin('Width', 'widget_width', 240, 2400, 20, 0))
-        group.add(self.spin('Height', 'widget_height', 60, 600, 10, 0))
-        group.add(self.spin('Distance from the edge', 'widget_margin', 0, 600, 5, 0))
-        group.add(self.spin('Backdrop opacity', 'widget_opacity', 0, 100, 5, 0, '%', scale=100))
+        group.add(self.choice(_('Layer'), 'widget_layer', widget.LAYERS))
+        group.add(self.choice(_('Position'), 'widget_position', widget.POSITIONS))
+        group.add(self.spin(_('Width'), 'widget_width', 240, 2400, 20, 0))
+        group.add(self.spin(_('Height'), 'widget_height', 60, 600, 10, 0))
+        group.add(self.spin(_('Distance from the edge'), 'widget_margin', 0, 600, 5, 0))
+        group.add(self.spin(_('Backdrop opacity'), 'widget_opacity', 0, 100, 5, 0, '%', scale=100))
         return group
 
     def choice(self, title, key, options):
@@ -177,27 +200,32 @@ class SettingsPanel(Adw.Bin):
     def timing_page(self):
         page = Adw.PreferencesPage()
         offsets = Adw.PreferencesGroup(
-            title='Offset', description='Positive values show lyrics later. Use the global offset for '
+            title=_('Offset'), description=_('Positive values show lyrics later. Use the global offset for '
                                         'audio latency (Bluetooth ≈ +0.2 s). Keys: [ and ] nudge the current '
-                                        'song, { and } every song.')
-        sync_row = self.switch('Check sync with the speakers', 'sync_check',
-                               'After play, seek or a new song, listens to the sound output for 4 s and '
+                                        'song, ( and ) the current player, { and } every song.'))
+        sync_row = self.switch(_('Check sync with the speakers'), 'sync_check',
+                               _('After play, seek or a new song, listens to the sound output for 4 s and '
                                'matches it with the song file to correct players that report their '
-                               'position early or late. Kept in memory only.')
+                               'position early or late. Kept in memory only.'))
         if not capture.available():
             sync_row.set_sensitive(False)
-            sync_row.set_subtitle('Needs GStreamer "good" plugins (pulsesrc) or parec (pulseaudio-utils).')
+            sync_row.set_subtitle(_('Needs GStreamer "good" plugins (pulsesrc) or parec (pulseaudio-utils).'))
         song = self.main.song
         if capture.available() and song and not song.audio:
-            sync_row.set_subtitle('Not for this song: it is streamed, and the check compares the sound with '
-                                  'the song\'s file. If its words are early or late, use [ and ] for this '
-                                  'song, or Align streamed songs below.')
+            sync_row.set_subtitle(_('Not for this song: it is streamed, and the check compares the sound with '
+                                  'the song\'s file. If the words are early or late, use ( and ) for this '
+                                  'player, [ and ] for this song, or Align streamed songs below.'))
         offsets.add(sync_row)
-        offsets.add(self.spin('Global offset (seconds)', 'global_offset', -3, 3, .05, 2,
-                              'Every song. + if the words come too early, − if too late'))
+        offsets.add(self.spin(_('Global offset (seconds)'), 'global_offset', -3, 3, .05, 2,
+                              _('Every song. + if the words come too early, − if too late')))
+        self.player_offset = Adw.SpinRow.new_with_range(-3, 3, .05)
+        self.player_offset.set_digits(2)
+        self.player_offset.connect('notify::value', self.player_offset_changed)
+        offsets.add(self.player_offset)
+        self.show_player_offset()
         self.song_offset = Adw.SpinRow.new_with_range(-10, 10, .1)
-        self.song_offset.set_title('This song (seconds)')
-        self.song_offset.set_subtitle('Keys [ and ]; for songs that are off by their own amount')
+        self.song_offset.set_title(_('This song (seconds)'))
+        self.song_offset.set_subtitle(_('Keys [ and ]; for songs that are off by their own amount'))
         self.song_offset.set_digits(1)
         song = self.main.song
         self.song_offset.set_value(self.s['song_offsets'].get(song.key, 0.0) if song else 0.0)
@@ -206,8 +234,8 @@ class SettingsPanel(Adw.Bin):
         offsets.add(self.song_offset)
         page.add(offsets)
 
-        players = Adw.PreferencesGroup(title='Player', description='EchoType follows any MPRIS player.')
-        self.player_row = Adw.ComboRow(title='Follow')
+        players = Adw.PreferencesGroup(title=_('Player'), description=_('EchoType follows any MPRIS player.'))
+        self.player_row = Adw.ComboRow(title=_('Follow'))
         self.player_names = []
         self.player_row.connect('notify::selected', self.player_selected)
         players.add(self.player_row)
@@ -215,54 +243,54 @@ class SettingsPanel(Adw.Bin):
         page.add(players)
 
         align = Adw.PreferencesGroup(
-            title='Word alignment',
-            description='When only line timing exists, EchoType separates the vocals and aligns every word '
-                        'on this computer, once per song (a few minutes the first time, at low priority). Nothing is uploaded.')
-        self.pack_row = Adw.ActionRow(title='Alignment pack')
-        self.pack_button = Gtk.Button(label='Install', valign=Gtk.Align.CENTER)
+            title=_('Word alignment'),
+            description=_('When only line timing exists, EchoType separates the vocals and aligns every word '
+                        'on this computer, once per song (a few minutes the first time, at low priority). Nothing is uploaded.'))
+        self.pack_row = Adw.ActionRow(title=_('Alignment pack'))
+        self.pack_button = Gtk.Button(label=_('Install'), valign=Gtk.Align.CENTER)
         self.pack_button.connect('clicked', self.install_pack)
         self.pack_row.add_suffix(self.pack_button)
         align.add(self.pack_row)
-        self.gpu_row = Adw.SwitchRow(title='Use the NVIDIA graphics card', active=bool(self.s['use_gpu']))
+        self.gpu_row = Adw.SwitchRow(title=_('Use the NVIDIA graphics card'), active=bool(self.s['use_gpu']))
         self.gpu_row.connect('notify::active', lambda r, _: self.s.set('use_gpu', r.get_active()))
-        self.gpu_button = Gtk.Button(label='Add', valign=Gtk.Align.CENTER)
+        self.gpu_button = Gtk.Button(label=_('Add'), valign=Gtk.Align.CENTER)
         self.gpu_button.connect('clicked', self.install_gpu)
         self.gpu_row.add_suffix(self.gpu_button)
         align.add(self.gpu_row)
-        align.add(self.switch('Align automatically', 'auto_align',
-                              'Run on first play of a song with line-timed lyrics'))
-        align.add(self.switch('Download language models when needed', 'download_models',
-                              'Non-English lyrics (Russian, Japanese, Korean, Greek, Arabic, …) need a '
-                              'model for that language, about 1.2 GB each, from Hugging Face.'))
-        streams = self.switch('Align streamed songs', 'capture_streams',
-                              'Records the system sound output while a streamed song (Spotify, browser) '
+        align.add(self.switch(_('Align automatically'), 'auto_align',
+                              _('Run on first play of a song with line-timed lyrics')))
+        align.add(self.switch(_('Download language models when needed'), 'download_models',
+                              _('Non-English lyrics (Russian, Japanese, Korean, Greek, Arabic, …) need a '
+                              'model for that language, about 1.2 GB each, from Hugging Face.')))
+        streams = self.switch(_('Align streamed songs'), 'capture_streams',
+                              _('Records the system sound output while a streamed song (Spotify, browser) '
                               'plays, then aligns it. Other sounds playing at the time end up in the '
-                              'recording; it stays on this computer and is deleted after alignment.')
+                              'recording; it stays on this computer and is deleted after alignment.'))
         if not capture.available():
             streams.set_sensitive(False)
-            streams.set_subtitle('Needs GStreamer "good" plugins (pulsesrc) or parec (pulseaudio-utils).')
+            streams.set_subtitle(_('Needs GStreamer "good" plugins (pulsesrc) or parec (pulseaudio-utils).'))
         align.add(streams)
-        now = Adw.ButtonRow(title='Align this song now (A)')
+        now = Adw.ButtonRow(title=_('Align this song now (A)'))
         now.connect('activated', lambda *_: self.main.song and self.main.maybe_align(self.main.song, force=True))
         align.add(now)
-        undo = Adw.ButtonRow(title='Undo last lyric change for this song')
+        undo = Adw.ButtonRow(title=_('Undo last lyric change for this song'))
         undo.connect('activated', self.undo)
         align.add(undo)
         page.add(align)
 
         align.add(self.switch(
-            'Time my music folder in advance', 'prealign',
-            'Songs not played yet are timed one at a time while EchoType is open, only on mains power. '
-            'Looks up lyrics for them like when they are played.'))
+            _('Time my music folder in advance'), 'prealign',
+            _('Songs not played yet are timed one at a time while EchoType is open, only on mains power. '
+            'Looks up lyrics for them like when they are played.')))
         whisper = Adw.PreferencesGroup(
-            title='Songs without lyrics',
-            description='Whisper can write lyrics for a song no source has, from its vocals. '
-                        'Expect mistakes; fix them with the library (B).')
-        whisper.add(self.switch('Transcribe automatically', 'transcribe_missing',
-                                'Only for songs with no lyrics anywhere. Press A to do it once.'))
-        model = Adw.ComboRow(title='Transcription model', model=Gtk.StringList.new(
-            ['Base · fastest', 'Small · balanced', 'Medium · best, slow']),
-            subtitle='Downloaded on first use (150 MB – 1.5 GB)')
+            title=_('Songs without lyrics'),
+            description=_('Whisper can write lyrics for a song no source has, from its vocals. '
+                        'Expect mistakes; fix them with the library (B).'))
+        whisper.add(self.switch(_('Transcribe automatically'), 'transcribe_missing',
+                                _('Only for songs with no lyrics anywhere. Press A to do it once.')))
+        model = Adw.ComboRow(title=_('Transcription model'), model=Gtk.StringList.new(
+            [_('Base · fastest'), _('Small · balanced'), _('Medium · best, slow')]),
+            subtitle=_('Downloaded on first use (150 MB – 1.5 GB)'))
         model.set_selected(WHISPER.index(self.s['whisper_model']) if self.s['whisper_model'] in WHISPER else 1)
         model.connect('notify::selected', lambda r, _: self.s.set('whisper_model', WHISPER[r.get_selected()]))
         whisper.add(model)
@@ -273,43 +301,50 @@ class SettingsPanel(Adw.Bin):
     def sources_page(self):
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup(
-            title='Lyrics sources',
-            description='Order: your library → .lrc/.ttml beside the audio file → LRCLIB. '
-                        'Only title, artist, album and length are sent.')
+            title=_('Lyrics sources'),
+            description=_('Order: your library → .lrc/.ttml beside the audio file → LRCLIB. '
+                        'Only title, artist, album and length are sent.'))
         group.add(self.switch(
-            'Community sources (unofficial)', 'community_sources',
-            'Also ask NetEase and Better Lyrics, which often have word timing. These are unofficial '
-            'endpoints: they can break, and song info goes to their servers.'))
+            _('Community sources (unofficial)'), 'community_sources',
+            _('Also ask NetEase and Better Lyrics, which often have word timing. These are unofficial '
+            'endpoints: they can break, and song info goes to their servers.')))
         page.add(group)
-        files = Adw.PreferencesGroup(title='Files')
-        library = Adw.ButtonRow(title='Browse lyrics library (B)')
+        files = Adw.PreferencesGroup(title=_('Files'))
+        library = Adw.ButtonRow(title=_('Browse lyrics library (B)'))
         library.connect('activated', lambda *_: self.main.toggle_library())
         files.add(library)
-        fix = Adw.ButtonRow(title='Fix timing for this song (E)')
+        fix = Adw.ButtonRow(title=_('Fix timing for this song (E)'))
         fix.connect('activated', lambda *_: self.main.song and self.main.song.text and self.main.toggle_fix())
         fix.set_sensitive(bool(self.main.song and self.main.song.text))
         files.add(fix)
-        load = Adw.ButtonRow(title='Load lyrics file for this song (L)')
+        load = Adw.ButtonRow(title=_('Load lyrics file for this song (L)'))
         load.connect('activated', lambda *_: self.main.choose_lyrics_file())
         files.add(load)
-        export = Adw.ButtonRow(title='Export lyrics of this song (X)')
+        export = Adw.ButtonRow(title=_('Export lyrics of this song (X)'))
         export.connect('activated', lambda *_: self.main.export_lyrics())
         export.set_sensitive(bool(self.main.song and self.main.song.text))
         files.add(export)
-        folder = Adw.ButtonRow(title='Open lyrics library folder')
+        folder = Adw.ButtonRow(title=_('Open lyrics library folder'))
         folder.connect('activated', lambda *_: Gtk.FileLauncher.new(
             Gio.File.new_for_path(str(store.library_dir()))).launch(self.main, None, None))
         files.add(folder)
         page.add(files)
         about = Adw.PreferencesGroup(title='EchoType ' + __version__)
         about.add(self.switch(
-            'Check for updates', 'check_updates',
-            'Shows a note when a new version is out. Asks GitHub for the latest version number '
-            'about once a day; Flatpak installs also use Flatpak\'s own update check.',
+            _('Check for updates'), 'check_updates',
+            _('Shows a note when a new version is out. Asks GitHub for the latest version number '
+            'about once a day; Flatpak installs also use Flatpak\'s own update check.'),
             after=self.main.updates_toggled))
+        debug = Adw.ButtonRow(title=_('Copy debug info'))
+        debug.connect('activated', lambda *_: self.main.copy_debug_info())
+        about.add(debug)
+        logs = Adw.ButtonRow(title=_('Open log folder'))
+        logs.connect('activated', lambda *_: Gtk.FileLauncher.new(
+            Gio.File.new_for_path(str(eclog.state_dir()))).launch(self.main, None, None))
+        about.add(logs)
         page.add(about)
         if self.main.song:
-            info = Adw.PreferencesGroup(title='Now playing')
+            info = Adw.PreferencesGroup(title=_('Now playing'))
             row = Adw.ActionRow(title=store.song_label(self.main.song.metadata),
                                 subtitle=self.main.song.status)
             row.set_subtitle_lines(3)
@@ -328,11 +363,32 @@ class SettingsPanel(Adw.Bin):
             offsets.pop(song.key)
         self.changed('song_offsets', offsets)
 
+    def show_player_offset(self):
+        player = self.main.player
+        self.updating_offset = True
+        self.player_offset.set_title(_('This player: %s (seconds)') % player_name(player.identity) if player
+                                     else _('This player (seconds)'))
+        self.player_offset.set_subtitle(_('Keys ( and ); for a player that is always early or late'))
+        self.player_offset.set_value(self.main.player_offset())
+        self.player_offset.set_sensitive(bool(player))
+        self.updating_offset = False
+
+    def player_offset_changed(self, row, _value):
+        player = self.main.player
+        if not player or getattr(self, 'updating_offset', False):
+            return
+        offsets = dict(self.s['player_offsets'])
+        offsets[player.identity] = round(row.get_value(), 2)
+        if not offsets[player.identity]:
+            offsets.pop(player.identity)
+        self.changed('player_offsets', offsets)
+
     def refresh_players(self):
+        self.show_player_offset()
         watcher = self.main.watcher
         players = list(watcher.players.values()) if watcher else []
         names = [''] + [p.name for p in players]
-        labels = ['Whichever is playing'] + [p.identity for p in players]
+        labels = [_('Whichever is playing')] + [player_name(p.identity) for p in players]
         if names == self.player_names:
             return
         self.player_names = names
@@ -356,33 +412,33 @@ class SettingsPanel(Adw.Bin):
         if message:
             self.pack_row.set_subtitle(message)
         elif not python:
-            self.pack_row.set_subtitle('Not installed · ~1.5 GB (PyTorch CPU, Demucs, aligner model)')
+            self.pack_row.set_subtitle(_('Not installed · ~1.5 GB (PyTorch CPU, Demucs, aligner model)'))
         elif manager.verified == 'checking' or manager.verified is None:
             manager.available()
-            self.pack_row.set_subtitle('Checking…')
+            self.pack_row.set_subtitle(_('Checking…'))
         elif manager.verified and manager.outdated():
-            self.pack_row.set_subtitle('Ready · update adds ' + ' and '.join(sorted(manager.outdated())))
+            self.pack_row.set_subtitle(_('Ready · update adds ') + ' and '.join(sorted(manager.outdated())))
         elif manager.verified:
-            self.pack_row.set_subtitle('Ready · ' + python)
+            self.pack_row.set_subtitle(_('Ready · ') + python)
         else:
-            self.pack_row.set_subtitle('Broken installation · reinstall')
+            self.pack_row.set_subtitle(_('Broken installation · reinstall'))
         ready = bool(python and manager.verified is True)
         self.gpu_row.set_visible(ready and nvidia_present())
         self.gpu_row.set_activatable(bool(manager.gpu))
         self.gpu_button.set_visible(not manager.gpu)
-        self.gpu_row.set_subtitle('Much faster word timing; falls back to the processor when the card is busy'
-                                  if manager.gpu else 'Needs a PyTorch with CUDA: about 3 GB to download')
+        self.gpu_row.set_subtitle(_('Much faster word timing; falls back to the processor when the card is busy')
+                                  if manager.gpu else _('Needs a PyTorch with CUDA: about 3 GB to download'))
         update = bool(python and manager.verified is True and manager.outdated())
-        self.pack_button.set_label('Update' if update else 'Install')
+        self.pack_button.set_label(_('Update') if update else _('Install'))
         self.pack_button.set_visible(update or not (python and manager.verified is True))
 
     def on_setup_event(self, payload):
         if payload.get('error'):
-            self.update_pack_row('Failed: ' + payload['error'])
+            self.update_pack_row(_('Failed: ') + payload['error'])
             self.pack_button.set_sensitive(True)
             self.gpu_button.set_sensitive(True)
         elif payload.get('stage'):
-            self.update_pack_row('Step %d/%d · %s…' % (payload['step'], payload['steps'], payload['stage']))
+            self.update_pack_row(_('Step %d/%d · %s…') % (payload['step'], payload['steps'], payload['stage']))
         else:
             self.pack_button.set_sensitive(True)
             self.gpu_button.set_sensitive(True)
@@ -390,7 +446,7 @@ class SettingsPanel(Adw.Bin):
 
     def install_pack(self, button):
         button.set_sensitive(False)
-        self.main.aligner.install(update=button.get_label() == 'Update')
+        self.main.aligner.install(update=button.get_label() == _('Update'))
 
     def install_gpu(self, button):
         button.set_sensitive(False)
@@ -415,12 +471,12 @@ class SettingsPanel(Adw.Bin):
             chosen = colors._path(self.s['wallpaper_image'])
             found = chosen or colors.current_wallpaper()
             self.wallpaper_row.set_subtitle(
-                (('Chosen: ' if chosen else 'Detected: ') + found.name) if found else
-                'Not detected on this desktop · choose an image')
+                ((_('Chosen: ') if chosen else _('Detected: ')) + found.name) if found else
+                _('Not detected on this desktop · choose an image'))
 
     def choose_wallpaper(self, *args):
-        dialog = Gtk.FileDialog(title='Choose an image')
-        images = Gtk.FileFilter(name='Images')
+        dialog = Gtk.FileDialog(title=_('Choose an image'))
+        images = Gtk.FileFilter(name=_('Images'))
         images.add_mime_type('image/*')
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(images)

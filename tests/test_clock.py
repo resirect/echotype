@@ -29,7 +29,7 @@ def run(report, seconds=30.0, poll=1.0, start=100.0):
 
 
 def test_player_that_pushes_position_every_two_seconds():
-    # As SoundCloud Desktop does: the value is exact when pushed, then stands still.
+    # As some players do: the value is exact when pushed, then stands still.
     worst, backs = run(lambda t: 2 * int(t / 2))
     assert backs == 0
     assert worst < .3, worst
