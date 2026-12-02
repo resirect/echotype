@@ -5,7 +5,7 @@ import gi
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
 
-from .. import __version__, capture, colors, store  # noqa: E402
+from .. import __version__, capture, colors, overlay, store  # noqa: E402
 from .. import i18n  # noqa: E402
 from .. import log as eclog  # noqa: E402
 from ..align.manager import nvidia_present, pack_python  # noqa: E402
@@ -169,7 +169,70 @@ class SettingsPanel(Adw.Bin):
         window.add(reset)
         page.add(window)
         page.add(self.widget_group())
+        page.add(self.overlay_group())
         return page
+
+    def overlay_group(self):
+        group = Adw.PreferencesGroup(
+            title=_('OBS overlay'),
+            description=_('The words on a transparent background, as a page for an OBS browser source. '
+                        'Only this computer can open it, and it gets no song titles.'))
+        self.overlay_rows = []
+        group.add(self.switch(_('Overlay for OBS'), 'overlay', after=self.overlay_toggled))
+        self.overlay_address = Adw.ActionRow(title=overlay.address(int(self.s['overlay_port'])),
+                                             subtitle_selectable=True, title_selectable=True)
+        copy = Gtk.Button(icon_name='edit-copy-symbolic', valign=Gtk.Align.CENTER,
+                          tooltip_text=_('Copy'), css_classes=['flat'])
+        copy.connect('clicked', self.copy_overlay_address)
+        preview = Gtk.Button(icon_name='web-browser-symbolic', valign=Gtk.Align.CENTER,
+                             tooltip_text=_('Open in the browser'), css_classes=['flat'])
+        preview.connect('clicked', lambda *_: Gtk.UriLauncher.new(
+            overlay.address(int(self.s['overlay_port']))).launch(self.main, None, None))
+        self.overlay_address.add_suffix(copy)
+        self.overlay_address.add_suffix(preview)
+        group.add(self.overlay_address)
+        self.overlay_rows += [self.overlay_address,
+                              self.choice(_('Position'), 'overlay_position',
+                                          [('bottom', _('Bottom')), ('center', _('Centre')), ('top', _('Top'))]),
+                              self.spin(_('Text height'), 'overlay_scale', 3, 60, 1, 0,
+                                        _('% of the browser source height'), scale=100),
+                              self.switch(_('Shadow under the words'), 'overlay_shadow')]
+        port = Adw.SpinRow.new_with_range(1024, 65535, 1)
+        port.set_title(_('Port'))
+        port.set_subtitle(_('Change it only if another program uses this one'))
+        port.set_value(self.s['overlay_port'])
+        port.connect('notify::value', self.overlay_port_changed)
+        self.overlay_rows.append(port)
+        for row in self.overlay_rows[1:]:
+            group.add(row)
+        self.show_overlay_state()
+        return group
+
+    def show_overlay_state(self):
+        on = bool(self.s['overlay'])
+        for row in self.overlay_rows:
+            row.set_sensitive(on)
+        address = overlay.address(int(self.s['overlay_port']))
+        self.overlay_address.set_title(address)
+        if self.main.overlay_error:
+            self.overlay_address.set_subtitle(_('Could not start: %s. Try another port.') % self.main.overlay_error)
+        else:
+            self.overlay_address.set_subtitle(_('In OBS: Sources → + → Browser, paste this address, '
+                                                'width and height as your canvas'))
+
+    def overlay_toggled(self, on):
+        self.main.set_overlay(on)
+        self.show_overlay_state()
+
+    def overlay_port_changed(self, row, _param):
+        self.s.set('overlay_port', int(row.get_value()))
+        if self.s['overlay']:
+            self.main.set_overlay(True)
+        self.show_overlay_state()
+
+    def copy_overlay_address(self, button):
+        self.main.get_clipboard().set(overlay.address(int(self.s['overlay_port'])))
+        self.main.flash(_('Copied'))
 
     def widget_group(self):
         group = Adw.PreferencesGroup(

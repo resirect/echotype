@@ -75,6 +75,11 @@ DEFAULTS = {
     'widget_position': 'bottom',   # see ui/widget.py POSITIONS
     'widget_width': 700, 'widget_height': 150, 'widget_margin': 40,
     'widget_opacity': .35,         # backdrop behind the words; 0 = none
+    'overlay': False,              # serve the words as a page for an OBS browser source
+    'overlay_port': 47280,         # on 127.0.0.1 only
+    'overlay_position': 'bottom',  # top | center | bottom of the browser source
+    'overlay_scale': .16,          # text height as a share of the browser source height
+    'overlay_shadow': True,        # soft shadow, so the words read over any picture
     'second_line': 'off',          # off | translation | romanized, under the caption (key Y)
     'prealign': False,             # time the music folder in the background (on mains power)
     'check_updates': True,         # tell when a new version is out (Flatpak portal / GitHub)

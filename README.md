@@ -8,8 +8,8 @@ EchoType opens a window that shows the lyrics of the current song a few big
 words at a time, lighting up each word as it is sung, or the whole line with
 a karaoke sweep. It works with almost any
 music player on Linux, so you don't have to change how you listen. Put it on a
-second screen, keep it in a corner, or capture it in OBS for streams and
-videos.
+second screen, keep it in a corner, or add it to OBS as a transparent
+overlay for streams and videos.
 
 - Works with Spotify, VLC, mpv, Audacious, Rhythmbox, Strawberry, Elisa,
   browsers and most other players.
@@ -203,6 +203,37 @@ library; other installs need the `gtk4-layer-shell` package. Some desktops hide
 layer-shell from sandboxed apps; if the Flatpak says widget mode is not
 available, use the install script instead.
 
+## OBS overlay
+
+For streams and recordings, EchoType can serve the words as a web page with
+a transparent background, for an OBS **Browser** source:
+
+1. In EchoType, open **Tab → Display → OBS overlay**, turn on **Overlay for
+   OBS** and copy the address (`http://127.0.0.1:47280/`).
+2. In OBS: **Sources → + → Browser**, paste the address into **URL**, and set
+   **Width** and **Height** to your canvas size (for example 1920 × 1080).
+
+The overlay follows the window's font, colour and caption style (`K` for
+karaoke). Position, text size and the shadow are set in the same settings
+group. It keeps running while the EchoType window is minimized. To give one
+browser source its own look, add options to the address:
+
+| Option | Example | Meaning |
+| --- | --- | --- |
+| `position` | `?position=top` | `top`, `center` or `bottom` |
+| `scale` | `?scale=0.25` | text height as a share of the source height |
+| `shadow` | `?shadow=0` | soft shadow under the words on or off |
+| `second` | `?second=0` | hide the translated / romanized second line |
+| `music` | `?music=0` | hide (MUSIC) in instrumental breaks |
+
+Combine them with `&`: `http://127.0.0.1:47280/?position=top&scale=0.2`.
+Opened in a normal browser, the page shows a checkerboard so you can preview
+it.
+
+Only this computer can open the page: it listens on 127.0.0.1, refuses
+requests that do not come from this computer's own address, and receives only
+the words on screen, never the song title.
+
 ## Translated and romanized lines
 
 `Y` adds a smaller line under the words.
@@ -300,6 +331,8 @@ there too.
   thrown away immediately.
 - Downloads (the alignment pack and language models) only happen when you
   ask for them.
+- The OBS overlay (off by default) listens only on 127.0.0.1 and sends only
+  the words on screen to the page, not the song title.
 - EchoType keeps a small log on your computer (`~/.local/state/echotype/`),
   without song names. It is never sent anywhere; you can copy it into a bug
   report yourself.
@@ -426,6 +459,7 @@ python data/icons/make_icons.py   # redraw the icons
 | `echotype/ui/` | GTK4 window and side panels: settings, fix timing, library |
 | `echotype/i18n.py` | interface translations (`echotype/data/locale/*.po`) |
 | `echotype/log.py` | local log, crash marker, debug info |
+| `echotype/overlay.py`, `echotype/data/overlay.html` | OBS overlay: local server and the page that draws the words |
 | `packaging/` | Flatpak manifest, AUR PKGBUILD |
 
 ## Credits

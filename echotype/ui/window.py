@@ -15,7 +15,8 @@ gi.require_version('Gdk', '4.0')
 gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
-from .. import __version__, capture, captions, colors, i18n, lrc, prealign, providers, romanize, store, sync, updates  # noqa: E402
+from .. import (__version__, capture, captions, colors, i18n, lrc, overlay, prealign, providers, romanize,  # noqa: E402
+                store, sync, updates)
 from .. import log as eclog  # noqa: E402
 from ..align.manager import AlignManager, pack_python  # noqa: E402
 from ..player import PlayerWatcher, player_name  # noqa: E402
@@ -116,6 +117,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.line = None        # karaoke mode: index into song.track.lines
         self.fade = CaptionFade()
         self.align_status = ''
+        self.overlay_server = self.overlay_feed = self.overlay_timer = None
+        self.overlay_error = ''
+        self._overlay_font = (None, '', 800)
         self.note, self.note_timer = '', None   # short on-screen message
         self.told_streamed = False
         self.settings_window = None
@@ -162,6 +166,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             GLib.timeout_add(1500, lambda: self.flash(
                 _('EchoType closed unexpectedly last time. Tab → Lyrics → Copy debug info shows why.'), 8000))
         self.update_box = None
+        if settings['overlay']:
+            self.set_overlay(True)
         self.updates = updates.UpdateChecker(settings, self.show_update)
         if not demo:
             # A little after start, so it never delays the first lyrics.
@@ -585,6 +591,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.area.queue_draw()
             if self.widget:
                 self.widget.area.queue_draw()
+        if self.overlay_feed:
+            self.feed_overlay(position)
 
     # --- drawing --------------------------------------------------------------
     def draw_words(self, cr, width, height, color, scale=None):
@@ -649,6 +657,63 @@ class CaptionWindow(Gtk.ApplicationWindow):
             return False
         self.note_timer = GLib.timeout_add(ms, clear)
         self.area.queue_draw()
+
+    # --- OBS overlay ----------------------------------------------------------
+    def set_overlay(self, on):
+        """Start or stop the overlay page; '' or why it could not start."""
+        if self.overlay_timer:
+            GLib.source_remove(self.overlay_timer)
+        if self.overlay_server:
+            self.overlay_server.stop()
+        self.overlay_server = self.overlay_feed = self.overlay_timer = None
+        self.overlay_error = ''
+        if not on:
+            return ''
+        server = overlay.OverlayServer(int(self.settings['overlay_port']))
+        error = server.start()
+        if error:
+            self.overlay_error = error
+            return error
+        self.overlay_server, self.overlay_feed = server, overlay.Feed(server)
+        # Its own beat: a minimized or hidden window gets no frames, and the
+        # stream must not freeze while EchoType is out of sight.
+        self.overlay_timer = GLib.timeout_add(33, self._overlay_tick)
+        return ''
+
+    def _overlay_tick(self):
+        if not self.overlay_feed:
+            return False
+        self.update()
+        return True
+
+    def overlay_style(self):
+        s = self.settings
+        if self._overlay_font[0] != s['font']:
+            font = render.font_description(s['font'])
+            self._overlay_font = (s['font'], font.get_family() or 'EchoType Display', int(font.get_weight()))
+        return {'family': self._overlay_font[1], 'weight': self._overlay_font[2],
+                'color': list(self.caption_color()), 'letter_width': s['letter_width'],
+                'scale': s['overlay_scale'], 'position': s['overlay_position'],
+                'shadow': bool(s['overlay_shadow']), 'music_scale': s['music_scale'],
+                'motion_seconds': s['motion_seconds'], 'motion_distance': s['motion_distance']}
+
+    def feed_overlay(self, position):
+        """Tell the overlay page what the window shows (only the words, no titles)."""
+        s, song = self.settings, self.song
+        content = {'v': 1, 'caption': '', 'line': None, 'music': '', 'second': '', 'style': self.overlay_style()}
+        if self.caption:
+            if song and self.line is not None:
+                _shown, _start, end, words = song.track.lines[self.line]
+                content['line'] = {'id': self.line, 'end': round(end, 3),
+                                   'words': [[round(at, 3), word] for at, word in words]}
+            else:
+                content['caption'] = self.caption
+            content['second'] = self.second_line()
+        elif song and s['show_music'] and song.text and song.track.in_music(position):
+            content['music'] = _('(MUSIC)')
+        player = self.player
+        playing = self.demo or bool(player and player.playing)
+        self.overlay_feed.update(content, position, playing, (player.rate if player else 1.0) or 1.0)
 
     # --- widget mode ----------------------------------------------------------
     def set_widget(self, on, remember=True):
@@ -1138,6 +1203,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.widget.destroy()
             self.widget = None
         self.finish_capture(submit=False)
+        self.set_overlay(False)
         if self.prealigner:
             self.prealigner.stop()
         self.aligner.cancel_all()
@@ -1176,6 +1242,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                                 'checking': 'checking'}.get(aligner.verified, str(aligner.verified))
              + (' · graphics card' if aligner.gpu else '')),
             ('Speaker capture', 'available' if capture.available() else 'not available'),
+            ('OBS overlay', 'port %d, %d page(s) open' % (self.overlay_server.port, self.overlay_server.connected())
+             if self.overlay_server else 'failed: ' + self.overlay_error if self.overlay_error else 'off'),
             ('Settings', ', '.join('%s=%s' % (k, s[k]) for k in (
                 'caption_mode', 'words', 'auto_align', 'sync_check', 'capture_streams', 'use_gpu',
                 'download_models', 'community_sources', 'second_line', 'widget', 'prealign'))),

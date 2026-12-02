@@ -33,7 +33,7 @@ version = { attr = "echotype.__version__" }
 include = ["echotype*"]
 
 [tool.setuptools.package-data]
-echotype = ["data/fonts/*", "data/locale/*.po"]
+echotype = ["data/fonts/*", "data/locale/*.po", "data/overlay.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

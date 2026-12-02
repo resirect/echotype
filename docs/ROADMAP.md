@@ -51,6 +51,11 @@ Status of the 2.0 rebuild.
   shortcuts work on non-Latin keyboard layouts.
 - Local log, crash marker and "Copy debug info" (no song names).
 
+## Done (2.2, not released yet)
+- OBS overlay: a transparent browser-source page (127.0.0.1 only, Host-checked, no titles),
+  drawn by a canvas port of the renderer from change-only Server-Sent Events plus a clock;
+  options in the address; runs on its own timer so a minimized window does not freeze it.
+
 ## Next
 1. Publish: AUR package (registration was closed on 2026-11-28; the PKGBUILD is ready).
    Flathub is not an option: its policy forbids AI-generated manifests and submissions.
