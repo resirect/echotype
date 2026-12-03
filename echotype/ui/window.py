@@ -365,6 +365,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         plain = kind == 'none' and bool(lrc.plain_lines(text))
         if align and (kind in ('line', 'mixed') or legacy or plain) and not aligned:
             self.maybe_align(song)
+        if plain and not self.aligner.available() and self.aligner.verified != 'checking':
+            song.status = _('Lyrics without timing · install word timing (Tab → Timing) to follow them')
         if self.fix_window and self.fix_window.song is song:
             self.fix_window.reload()
         self.update(immediate=True)

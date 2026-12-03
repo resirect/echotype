@@ -74,6 +74,13 @@ Status of the 2.0 rebuild.
 ## Since 2.2.1
 - A new track announced twice by the player (mpv: first without a length) is loaded once,
   so its lyrics are looked up once, with the right length.
+- Plain lyrics (no timing at all) are timed too: pasted with Ctrl+V, a .txt via L or beside
+  the song, or LRCLIB's plain lyrics when no source has timed ones. Every word is forced
+  through the whole song once to place the lines, then the usual line pass times the words.
+- Listening stats (I), kept only on this computer.
+- Discord status (off by default), through the Discord app's local socket; needs an
+  application ID from the Discord developer portal.
+- CTC alignment reads emissions one frame at a time (same result, far less memory).
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on

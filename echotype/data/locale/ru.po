@@ -1271,3 +1271,6 @@ msgstr "Вместо исполнителя; обновляется раз в н
 
 msgid "Listening stats (I)"
 msgstr "Статистика прослушивания (I)"
+
+msgid "Lyrics without timing · install word timing (Tab → Timing) to follow them"
+msgstr "Текст без тайминга · установите тайминг слов (Tab → Тайминг), чтобы следить за ним"
