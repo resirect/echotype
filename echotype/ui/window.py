@@ -123,6 +123,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.overlay_error = ''
         self._overlay_font = (None, '', 800)
         self.wake_timer = None    # next update(), see schedule()
+        self.settle_timer = None  # new track announced, see on_player()
         self.ticker = None        # (widget, token) while a frame tick runs
         self.last_tick = 0
         self.note, self.note_timer = '', None   # short on-screen message
@@ -213,12 +214,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if not metadata.get('xesam:title') and not metadata.get('xesam:url'):
                 self.song = None
             elif not self.song or store.recording_key(metadata) != self.song.key:
-                log.info('new song from %s: %s, %s', player.identity,
-                         'local file' if store.local_audio(metadata) else 'stream',
-                         render.fmt(float(metadata.get('mpris:length') or 0) / 1e6))
-                self.finish_capture()
-                self.load_song(metadata)
-                self.refresh_color()
+                # Players such as mpv announce a new track two or three times while
+                # it opens (first with a wrong length): wait until it settles, so
+                # the lyrics are looked up once, with the real length.
+                if self.settle_timer:
+                    GLib.source_remove(self.settle_timer)
+                self.settle_timer = GLib.timeout_add(self.SETTLE_MS, self._settled)
         self.update(immediate=kind in ('seek', 'player', 'track'))
         self.schedule_sync()
         if self.settings_window:
@@ -445,6 +446,23 @@ class CaptionWindow(Gtk.ApplicationWindow):
         else:
             self.align_status = _('recording failed: ') + (recorder.error or '')
 
+    def _settled(self):
+        self.settle_timer = None
+        player = self.player
+        metadata = player.metadata if player else {}
+        if not metadata.get('xesam:title') and not metadata.get('xesam:url'):
+            return False
+        if not self.song or store.recording_key(metadata) != self.song.key:
+            log.info('new song from %s: %s, %s', player.identity,
+                     'local file' if store.local_audio(metadata) else 'stream',
+                     render.fmt(float(metadata.get('mpris:length') or 0) / 1e6))
+            self.finish_capture()
+            self.load_song(metadata)
+            self.refresh_color()
+            self.update(immediate=True)
+            self.schedule_sync()
+        return False
+
     def finish_capture(self, submit=True):
         recorder, self.recorder = self.recorder, None
         if not recorder:
@@ -516,6 +534,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
     # drawing at the display's refresh rate even with nothing on screen.
     POLL_PLAYING = .25
     POLL_IDLE = 1.0
+    SETTLE_MS = 300
     MIN_FRAME_US = 11000   # above ~90 Hz, animate on every other frame
 
     def check_collapsed(self):
@@ -635,7 +654,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.welcome_button.set_visible(False)
 
     def update(self, immediate=False):
-        song = self.song
+        song = None if self.settle_timer else self.song  # old lyrics off while a new track opens
         position = self.position() - self.offset()
         self.line = None
         if song and self.settings['caption_mode'] == 'line':
@@ -1283,6 +1302,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if self.wake_timer:
             GLib.source_remove(self.wake_timer)
             self.wake_timer = None
+        if self.settle_timer:
+            GLib.source_remove(self.settle_timer)
+            self.settle_timer = None
         self.ticker = None
         if self.prealigner:
             self.prealigner.stop()
