@@ -67,12 +67,21 @@ Status of the 2.0 rebuild.
   the welcome text shows with no player open; no D-Bus session gives a message instead of no
   window; the speaker check at a track's start survives mpv announcing the track twice.
 
+## Done (2.3, not released yet)
+- Repair pass for weak lines also tries the shared model output first, and the exact run only
+  for lines that fail there: on the test songs 88.2% of words within 0.2 s (was 86.7%), same time.
+
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
   real songs with known shifts. On the full mix it was no better than guessing (drums cover
   the voice); even on separated vocals it often locked one bar off, because songs repeat.
   "Align streamed songs" already times streamed songs properly when the pack is installed,
   and the per-player and per-song offsets cover the rest.
+- Faster word timing by 8-bit (int8) model weights: about 16% faster, but the test songs lost
+  the accuracy gained elsewhere (one song 91% -> 82% of words within 0.2 s).
+- Skipping the exact re-check of lines the fast pass scores far below the bar: lines were
+  rescued from as low as 0.28x the bar; the safest cut saved under 3% of the time and lost one.
+- Caching exact model runs: no window is ever computed twice.
 
 ## Next
 1. Publish: AUR package (registration was closed on 2026-11-28; the PKGBUILD is ready).

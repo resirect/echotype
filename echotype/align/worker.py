@@ -555,7 +555,23 @@ def repair_weak(lines, rows, output, report, weak, vocals, mix, aligner, total):
     once after the other repairs."""
     report['repaired'] = 0
 
+    def passes(index, found):
+        score, spans = found[0], found[1]
+        first = next(x for x in spans if x)
+        start = lines[index][0]
+        return score >= aligner.accept and start - TRUST_EARLY <= first[0] <= start + TRUST_LATE
+
     def align_group(a, b, members):
+        """Like align_lines: the shared fast model output first, the exact run
+        on the block's own window for the lines that fast result does not pass
+        (the repair pass was a third of all model time when it always ran exact)."""
+        best = align_block(a, b, members, exact=False)
+        failing = [i for i in members if i not in best or not passes(i, best[i])]
+        if failing:
+            best.update(align_block(a, b, failing, exact=True))
+        return best
+
+    def align_block(a, b, members, exact):
         """One alignment of body lines a..b; returns {member: (score, spans,
         (a, b), spans of every line in the block)} from the better source."""
         w_start = max(0.0, lines[a][0] - EARLY)
@@ -569,7 +585,7 @@ def repair_weak(lines, rows, output, report, weak, vocals, mix, aligner, total):
         best = {}
         for source in (vocals, mix):
             try:
-                spans = aligner.align(source, w_start, w_end, words, exact=True)
+                spans = aligner.align(source, w_start, w_end, words, exact)
             except ValueError:
                 continue
             per_line = {k: [x for x, o in zip(spans, owner) if o == k] for k in range(a, b + 1)}
