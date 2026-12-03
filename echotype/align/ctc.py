@@ -31,9 +31,10 @@ def forced_align(log_probs, tokens, blank=0):
     states = len(ext)
     skip = np.zeros(states, dtype=bool)
     skip[3::2] = ext[3::2] != ext[1:-2:2]
-    emit = log_probs[:, ext]                     # [T, S]
+    # Emissions are read one frame at a time: a [T, S] table would take about
+    # 1 GB for a whole long song (placing plain lyrics, see worker.place_plain).
     score = np.full(states, NEG)
-    score[0], score[1] = emit[0, 0], emit[0, 1]
+    score[0], score[1] = log_probs[0, ext[0]], log_probs[0, ext[1]]
     back = np.zeros((frames, states), dtype=np.int8)
     for t in range(1, frames):
         stay = score
@@ -41,7 +42,7 @@ def forced_align(log_probs, tokens, blank=0):
         jump = np.where(skip, np.concatenate(([NEG, NEG], score[:-2])), NEG)
         best = np.maximum(stay, np.maximum(step, jump))
         back[t] = np.where(best == stay, 0, np.where(best == step, 1, 2))
-        score = best + emit[t]
+        score = best + log_probs[t, ext]
     state = states - 1 if score[-1] >= score[-2] else states - 2
     if score[state] <= NEG / 2:
         raise ValueError('no valid alignment path')
