@@ -165,6 +165,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         else:
             self.watcher = PlayerWatcher(self.on_player, settings['pinned_player'])
         self.area.connect('resize', lambda *_: self.check_collapsed())
+        # Start the update loop (see schedule()); players only call update()
+        # when they appear or change, and there may be none yet.
+        GLib.idle_add(lambda: (self.update(), False)[1])
         self.refresh_color()
         GLib.timeout_add_seconds(20, self._color_timer)
         if eclog.crashed_before() and not demo:
