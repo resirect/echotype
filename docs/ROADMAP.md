@@ -71,6 +71,10 @@ Status of the 2.0 rebuild.
 - Repair pass for weak lines also tries the shared model output first, and the exact run only
   for lines that fail there: on the test songs 88.2% of words within 0.2 s (was 86.7%), same time.
 
+## Since 2.2.1
+- A new track announced twice by the player (mpv: first without a length) is loaded once,
+  so its lyrics are looked up once, with the right length.
+
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
   real songs with known shifts. On the full mix it was no better than guessing (drums cover
@@ -82,6 +86,15 @@ Status of the 2.0 rebuild.
 - Skipping the exact re-check of lines the fast pass scores far below the bar: lines were
   rescued from as low as 0.28x the bar; the safest cut saved under 3% of the time and lost one.
 - Caching exact model runs: no window is ever computed twice.
+- Faster vocal separation by treating tiny (denormal) numbers as zero: same output, but no
+  measurable speed change once warmed up.
+- Separating only the parts of a song near its lyrics: the search windows cover about 95% of
+  the test songs, so at most 5% would be saved.
+- Other thread counts for vocal separation: the default (performance cores) was fastest;
+  all threads were about 1.8x slower.
+- Lowering the score bar for weak lines: from 0.8x the bar down, the rejected guesses had
+  most words wrong; between 0.8x and the bar they were right about 3 words in 4, but that was
+  only 4 lines on the test songs, too few to move the bar on.
 
 ## Next
 1. Publish: AUR package (registration was closed on 2026-11-28; the PKGBUILD is ready).
