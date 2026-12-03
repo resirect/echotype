@@ -241,8 +241,14 @@ class CaptionWindow(Gtk.ApplicationWindow):
         # Let the player settle (buffers refill after a seek or resume).
         GLib.timeout_add(delay, self._start_sync, token, player, song, event, again, retries)
 
+    def same_audio(self, song):
+        """The current song is (still) this file. Some players (mpv) announce a
+        track twice, the length following a moment later; the reload must not
+        cancel a check already under way for the same file."""
+        return self.song is song or bool(self.song and song.audio and self.song.audio == song.audio)
+
     def _start_sync(self, token, player, song, event, again, retries):
-        if token is not self.sync_token or self.player is not player or self.song is not song \
+        if token is not self.sync_token or self.player is not player or not self.same_audio(song) \
                 or not player.playing:
             return False
 
@@ -258,7 +264,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         return False
 
     def _sync_done(self, token, player, song, event, again, retries, correction):
-        if token is not self.sync_token or self.song is not song:
+        if token is not self.sync_token or not self.same_audio(song):
             return False
         if correction is None and retries and self.player is player and player.sync_event is None:
             # Nothing usable heard (a quiet bar, a pause): listen again shortly.
