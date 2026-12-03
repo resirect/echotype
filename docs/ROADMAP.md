@@ -96,6 +96,9 @@ Status of the 2.0 rebuild.
 - Skipping the exact re-check of lines the fast pass scores far below the bar: lines were
   rescued from as low as 0.28x the bar; the safest cut saved under 3% of the time and lost one.
 - Caching exact model runs: no window is ever computed twice.
+- Plain lyrics: placing lines the line pass could not find again, inside the gap between the
+  found lines around them: no better on the songs with lost lines (one lost 2 points), and up
+  to 67% slower on them.
 - Trusting the whole-song placement up to 2.5 s from a line's stamp (instead of 1 s): about the
   same total, but on one song a placement that had drifted 2-2.6 s moved lines the wrong way.
 - Faster vocal separation by treating tiny (denormal) numbers as zero: same output, but no
