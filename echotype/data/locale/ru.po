@@ -594,8 +594,8 @@ msgid "Lyrics sources"
 msgstr "Источники текстов"
 
 #: echotype/ui/settings.py:368
-msgid "Order: your library → .lrc/.ttml beside the audio file → LRCLIB. Only title, artist, album and length are sent."
-msgstr "Порядок: ваша библиотека → .lrc/.ttml рядом с аудиофайлом → LRCLIB. Отправляются только название, исполнитель, альбом и длительность."
+msgid "Order: your library → .lrc/.ttml/.txt beside the audio file → LRCLIB. Only title, artist, album and length are sent."
+msgstr "Порядок: ваша библиотека → .lrc/.ttml/.txt рядом с аудиофайлом → LRCLIB. Отправляются только название, исполнитель, альбом и длительность."
 
 #: echotype/ui/settings.py:371
 msgid "Community sources (unofficial)"
@@ -850,8 +850,8 @@ msgid "aligned · "
 msgstr "выровнено · "
 
 #: echotype/ui/window.py:319
-msgid "No synced lyrics found · press L to load a .lrc file"
-msgstr "Синхронизированный текст не найден · нажмите L, чтобы загрузить файл .lrc"
+msgid "No lyrics found · press L to load a lyrics file, or Ctrl+V to paste them"
+msgstr "Текст не найден · нажмите L, чтобы загрузить файл, или Ctrl+V, чтобы вставить текст"
 
 #: echotype/ui/window.py:404
 msgid "aligning words…"
@@ -942,12 +942,12 @@ msgid "Load lyrics for this song"
 msgstr "Загрузить текст для этой песни"
 
 #: echotype/ui/window.py:1129
-msgid "Lyrics (.lrc, .elrc, .ttml)"
-msgstr "Тексты (.lrc, .elrc, .ttml)"
+msgid "Lyrics (.lrc, .elrc, .ttml, .txt)"
+msgstr "Тексты (.lrc, .elrc, .ttml, .txt)"
 
 #: echotype/ui/window.py:1145
-msgid "that file has no timed lyrics"
-msgstr "в этом файле нет текста с таймингом"
+msgid "that file has no lyrics"
+msgstr "в этом файле нет текста песни"
 
 #: echotype/ui/window.py:1159 echotype/ui/window.py:1180
 msgid "Export lyrics"
@@ -1184,3 +1184,90 @@ msgstr "Отделение вокала (в первый раз для песн�
 #: echotype/align/worker.py
 msgid "Transcribing"
 msgstr "Распознавание"
+
+msgid "the clipboard has no lyrics"
+msgstr "в буфере обмена нет текста песни"
+
+msgid "pasted lyrics"
+msgstr "вставленный текст"
+
+msgid "LRCLIB, plain lyrics"
+msgstr "LRCLIB, текст без тайминга"
+
+msgid "Listening stats"
+msgstr "Статистика прослушивания"
+
+msgid "Close (I or Esc)"
+msgstr "Закрыть (I или Esc)"
+
+msgid "Last 7 days"
+msgstr "Последние 7 дней"
+
+msgid "All time"
+msgstr "За всё время"
+
+msgid "Listening time"
+msgstr "Время прослушивания"
+
+msgid "Lines sung along"
+msgstr "Спето строк"
+
+msgid "Songs"
+msgstr "Песни"
+
+msgid "Most played"
+msgstr "Чаще всего"
+
+msgid "Songs show up here after 30 seconds of listening."
+msgstr "Песни появятся здесь после 30 секунд прослушивания."
+
+msgid "%d plays"
+msgstr "прослушиваний: %d"
+
+msgid "1 play"
+msgstr "1 прослушивание"
+
+msgid "Kept only on this computer, never sent anywhere."
+msgstr "Хранится только на этом компьютере и никуда не отправляется."
+
+msgid "Keep listening stats"
+msgstr "Вести статистику прослушивания"
+
+msgid "Clear stats"
+msgstr "Очистить статистику"
+
+msgid "Clear listening stats?"
+msgstr "Очистить статистику прослушивания?"
+
+msgid "Listening time, lines and plays are deleted for all songs."
+msgstr "Время, строки и прослушивания будут удалены для всех песен."
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "%d min"
+msgstr "%d мин"
+
+msgid "%d h %02d min"
+msgstr "%d ч %02d мин"
+
+msgid "Discord status"
+msgstr "Статус в Discord"
+
+msgid "Shows the song you are listening to in your Discord profile, through the Discord app on this computer. Song titles and artists go to Discord. Needs an application ID: create an application named EchoType at discord.com/developers/applications and paste its Application ID here."
+msgstr "Показывает песню, которую вы слушаете, в профиле Discord через приложение Discord на этом компьютере. Названия песен и исполнители передаются в Discord. Нужен ID приложения: создайте приложение с именем EchoType на discord.com/developers/applications и вставьте сюда его Application ID."
+
+msgid "Show in Discord status"
+msgstr "Показывать в статусе Discord"
+
+msgid "Discord application ID"
+msgstr "ID приложения Discord"
+
+msgid "Show the line being sung"
+msgstr "Показывать текущую строку"
+
+msgid "Instead of the artist; updated every few seconds"
+msgstr "Вместо исполнителя; обновляется раз в несколько секунд"
+
+msgid "Listening stats (I)"
+msgstr "Статистика прослушивания (I)"

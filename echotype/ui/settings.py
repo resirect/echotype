@@ -172,6 +172,32 @@ class SettingsPanel(Adw.Bin):
         page.add(self.overlay_group())
         return page
 
+    def discord_group(self):
+        group = Adw.PreferencesGroup(
+            title=_('Discord status'),
+            description=_('Shows the song you are listening to in your Discord profile, through the '
+                          'Discord app on this computer. Song titles and artists go to Discord. '
+                          'Needs an application ID: create an application named EchoType at '
+                          'discord.com/developers/applications and paste its Application ID here.'))
+        group.add(self.switch(_('Show in Discord status'), 'discord', after=lambda _on: self.main.apply_discord()))
+        entry = Adw.EntryRow(title=_('Discord application ID'), text=str(self.s['discord_app_id'] or ''),
+                             input_purpose=Gtk.InputPurpose.DIGITS)
+
+        def id_changed(row):
+            value = ''.join(row.get_text().split())
+            self.changed('discord_app_id', value)
+            if value.isdigit() or not value:
+                row.remove_css_class('error')
+                self.main.apply_discord()
+            else:
+                row.add_css_class('error')
+        entry.connect('changed', id_changed)
+        group.add(entry)
+        group.add(self.switch(_('Show the line being sung'), 'discord_line',
+                              _('Instead of the artist; updated every few seconds'),
+                              after=lambda _on: self.main.push_discord()))
+        return group
+
     def overlay_group(self):
         group = Adw.PreferencesGroup(
             title=_('OBS overlay'),
@@ -365,17 +391,21 @@ class SettingsPanel(Adw.Bin):
         page = Adw.PreferencesPage()
         group = Adw.PreferencesGroup(
             title=_('Lyrics sources'),
-            description=_('Order: your library → .lrc/.ttml beside the audio file → LRCLIB. '
+            description=_('Order: your library → .lrc/.ttml/.txt beside the audio file → LRCLIB. '
                         'Only title, artist, album and length are sent.'))
         group.add(self.switch(
             _('Community sources (unofficial)'), 'community_sources',
             _('Also ask NetEase and Better Lyrics, which often have word timing. These are unofficial '
             'endpoints: they can break, and song info goes to their servers.')))
         page.add(group)
+        page.add(self.discord_group())
         files = Adw.PreferencesGroup(title=_('Files'))
         library = Adw.ButtonRow(title=_('Browse lyrics library (B)'))
         library.connect('activated', lambda *_: self.main.toggle_library())
         files.add(library)
+        listening = Adw.ButtonRow(title=_('Listening stats (I)'))
+        listening.connect('activated', lambda *_: self.main.toggle_panel('stats'))
+        files.add(listening)
         fix = Adw.ButtonRow(title=_('Fix timing for this song (E)'))
         fix.connect('activated', lambda *_: self.main.song and self.main.song.text and self.main.toggle_fix())
         fix.set_sensitive(bool(self.main.song and self.main.song.text))

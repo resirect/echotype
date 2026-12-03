@@ -17,7 +17,7 @@ gi.require_version('Adw', '1')
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from .. import (__version__, capture, captions, colors, i18n, lrc, overlay, prealign, providers, romanize,  # noqa: E402
-                store, sync, updates)
+                discord, stats, store, sync, updates)
 from .. import log as eclog  # noqa: E402
 from ..align.manager import AlignManager, pack_python  # noqa: E402
 from ..player import PlayerWatcher, player_name  # noqa: E402
@@ -47,7 +47,8 @@ window.echotype, window.echotype > *, window.echotype-widget { background: trans
 log = logging.getLogger('echotype.window')
 # Source names are saved inside the lyric files in English; shown translated.
 SOURCES = {'Library': _('Library'), 'File beside the song': _('File beside the song'),
-           'previous version': _('previous version'),
+           'previous version': _('previous version'), 'pasted lyrics': _('pasted lyrics'),
+           'LRCLIB · plain': _('LRCLIB, plain lyrics'),
            'transcribed by Whisper (may contain mistakes)': _('transcribed by Whisper (may contain mistakes)')}
 
 
@@ -136,6 +137,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.recorder = None
         self.fix_window = None
         self.library_window = None
+        self.stats_window = None
         self.panel_kind = None
         self.sync_token = None
         self.derived_color = None
@@ -176,6 +178,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         GLib.idle_add(lambda: (self.update(), False)[1])
         self.refresh_color()
         GLib.timeout_add_seconds(20, self._color_timer)
+        self.stats = stats.Stats()
+        self.stats_at, self.stats_pos = time.monotonic(), None
+        self.stats_timer = GLib.timeout_add_seconds(self.STATS_EVERY, self._stats_tick)
+        self.presence = None
+        self.apply_discord()
         if eclog.crashed_before() and not demo:
             GLib.timeout_add(1500, lambda: self.flash(
                 _('EchoType closed unexpectedly last time. Tab → Lyrics → Copy debug info shows why.'), 8000))
@@ -222,6 +229,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.settle_timer = GLib.timeout_add(self.SETTLE_MS, self._settled)
         self.update(immediate=kind in ('seek', 'player', 'track'))
         self.schedule_sync()
+        self.push_discord()
         if self.settings_window:
             self.settings_window.refresh_players()
 
@@ -299,6 +307,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.use_lyrics(song, text, lrc.tags(text).get('x-echotype-source', 'Library'))
             return
         path, text = store.sidecar_lyrics(metadata)
+        if text and path.suffix == '.txt' and not (lrc.parse_lrc(text) or lrc.plain_lines(text)):
+            text = ''
         if text:
             if path.suffix == '.ttml':
                 try:
@@ -323,7 +333,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             return False
         if error:
             log.info('no lyrics found: %s', error[:200])
-            song.status = _('No synced lyrics found · press L to load a .lrc file')
+            song.status = _('No lyrics found · press L to load a lyrics file, or Ctrl+V to paste them')
             self.maybe_transcribe(song)
         elif result.instrumental:
             song.instrumental = True
@@ -351,7 +361,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         song.status = {'word': _('word timing'), 'mixed': _('mixed timing'), 'line': _('line timing'),
                        'none': _('untimed lyrics')}[kind] + ' · ' + source_label(source)
         # 1.x word timing is often off by a second or more: measure it again.
-        if align and (kind in ('line', 'mixed') or legacy) and not aligned:
+        # Plain lyrics (no timing at all) are placed in the song by the aligner too.
+        plain = kind == 'none' and bool(lrc.plain_lines(text))
+        if align and (kind in ('line', 'mixed') or legacy or plain) and not aligned:
             self.maybe_align(song)
         if self.fix_window and self.fix_window.song is song:
             self.fix_window.reload()
@@ -458,10 +470,64 @@ class CaptionWindow(Gtk.ApplicationWindow):
                      render.fmt(float(metadata.get('mpris:length') or 0) / 1e6))
             self.finish_capture()
             self.load_song(metadata)
+            self.stats.loaded(store.song_label(metadata))
             self.refresh_color()
             self.update(immediate=True)
             self.schedule_sync()
+            self.push_discord()
         return False
+
+    def _stats_tick(self):
+        """Add the seconds listened since the last tick, and the lines whose
+        start the song passed, to the current song's stats (see stats.py)."""
+        now = time.monotonic()
+        elapsed, self.stats_at = now - self.stats_at, now
+        self.push_discord()
+        song, player = self.song, self.player
+        if not song or not player or self.demo or self.settle_timer or not self.settings['keep_stats']:
+            self.stats_pos = None
+            return True
+        position = self.position() - self.offset()
+        previous, self.stats_pos = self.stats_pos, (song.key, position)
+        if not player.playing or not previous or previous[0] != song.key or elapsed > 3 * self.STATS_EVERY:
+            return True
+        moved = position - previous[1]
+        if moved < -10 and position < 10:  # the player repeats the song: a new play
+            self.stats.loaded(store.song_label(song.metadata))
+        lines = 0
+        if 0 <= moved <= elapsed * (player.rate or 1.0) + 1:  # not across a seek
+            lines = sum(1 for t in song.second_starts if previous[1] < t <= position)
+        self.stats.listened(store.song_label(song.metadata), elapsed, lines, song.duration or 0.0)
+        self.stats.save()
+        return True
+
+    def apply_discord(self):
+        """Start or stop the Discord status to match the settings (see discord.py)."""
+        app_id = str(self.settings['discord_app_id'] or '').strip()
+        want = self.settings['discord'] and app_id.isdigit() and not self.demo
+        if self.presence and (not want or self.presence.app_id != app_id):
+            self.presence.stop(wait=.2)
+            self.presence = None
+        if want and not self.presence:
+            self.presence = discord.Presence(app_id)
+        self.push_discord()
+
+    def push_discord(self):
+        if not self.presence:
+            return
+        song, player = self.song, self.player
+        if not song or not player or not player.playing or self.settle_timer:
+            self.presence.set(None)
+            return
+        line = None
+        position = self.position() - self.offset()
+        if self.settings['discord_line'] and song.track.lines:
+            index = song.track.line_at(position)
+            if index is not None:
+                line = ' '.join(w for _t, w in song.track.lines[index][3])
+        self.presence.set(discord.activity(song.metadata.get('xesam:title') or '',
+                                           store.artist_text(song.metadata), line,
+                                           self.position(), song.duration))
 
     def finish_capture(self, submit=True):
         recorder, self.recorder = self.recorder, None
@@ -535,6 +601,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
     POLL_PLAYING = .25
     POLL_IDLE = 1.0
     SETTLE_MS = 300
+    STATS_EVERY = 5   # seconds between listening-stats updates
     MIN_FRAME_US = 11000   # above ~90 Hz, animate on every other frame
 
     def check_collapsed(self):
@@ -888,6 +955,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.toggle_fix()
             elif name == 'b':
                 self.toggle_library()
+            elif name == 'i':
+                self.toggle_panel('stats')
             elif name == 't' and self.fix_window:
                 self.tap()
             elif name == 'space' and w:
@@ -899,6 +968,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.close()
         elif name in ('tab', 'iso_left_tab', 'd'):
             self.toggle_settings()
+        elif name == 'v' and state & Gdk.ModifierType.CONTROL_MASK:
+            self.paste_lyrics()
         elif name == 'v':
             self.settings.set('show_progress', not self.settings['show_progress'])
             self.area.queue_draw()
@@ -971,6 +1042,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.tap()
         elif name == 'b':
             self.toggle_library()
+        elif name == 'i':
+            self.toggle_panel('stats')
         else:
             return False
         self.update(immediate=True)
@@ -1000,7 +1073,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.settings['width'], self.settings['height'] = width, height
 
     # --- side panels (settings, fix timing, library): one at a time ------------
-    PANELS = {'settings': 'settings_window', 'fix': 'fix_window', 'library': 'library_window'}
+    PANELS = {'settings': 'settings_window', 'fix': 'fix_window', 'library': 'library_window',
+              'stats': 'stats_window'}
 
     def open_panel(self, kind, page=None):
         for attr in self.PANELS.values():
@@ -1011,6 +1085,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         elif kind == 'fix':
             from .fix import FixPanel
             panel = FixPanel(self, self.song)
+        elif kind == 'stats':
+            from .statspanel import StatsPanel
+            panel = StatsPanel(self)
         else:
             from .library import LibraryPanel
             panel = LibraryPanel(self)
@@ -1151,8 +1228,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             return
         dialog = Gtk.FileDialog(title=_('Load lyrics for this song'))
         filters = Gio.ListStore.new(Gtk.FileFilter)
-        lyric_filter = Gtk.FileFilter(name=_('Lyrics (.lrc, .elrc, .ttml)'))
-        for pattern in ('*.lrc', '*.elrc', '*.ttml', '*.LRC'):
+        lyric_filter = Gtk.FileFilter(name=_('Lyrics (.lrc, .elrc, .ttml, .txt)'))
+        for pattern in ('*.lrc', '*.elrc', '*.ttml', '*.LRC', '*.txt', '*.TXT'):
             lyric_filter.add_pattern(pattern)
         filters.append(lyric_filter)
         dialog.set_filters(filters)
@@ -1165,17 +1242,42 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 return
             text = path.read_text(encoding='utf-8', errors='replace')
             if path.suffix.lower() == '.ttml':
-                text, _styles = lrc.parse_ttml(text)
-            if not lrc.parse_lrc(text):
-                self.align_status = _('that file has no timed lyrics')
-                return
-            text = self.with_header(lrc.split_bilingual(text), 'file ' + path.name)
-            if not self.demo:
-                store.save_library(song.metadata, text)
-            self.aligner.failed_marker(song.key).unlink(missing_ok=True)
-            if song is self.song:
-                self.use_lyrics(song, text, 'file ' + path.name)
+                try:
+                    text, _styles = lrc.parse_ttml(text)
+                except (ValueError, SyntaxError):
+                    text = ''
+            if not self.take_lyrics(song, text, 'file ' + path.name):
+                self.align_status = _('that file has no lyrics')
         dialog.open(self, None, chosen)
+
+    def take_lyrics(self, song, text, source):
+        """Lyrics the user gave for this song (file or clipboard): timed or
+        plain. False when the text has no lyric lines."""
+        if not lrc.parse_lrc(text) and not lrc.plain_lines(text):
+            return False
+        text = self.with_header(lrc.split_bilingual(text), source)
+        if not self.demo:
+            store.save_library(song.metadata, text)
+        self.aligner.failed_marker(song.key).unlink(missing_ok=True)
+        if song is self.song:
+            self.use_lyrics(song, text, source)
+        return True
+
+    def paste_lyrics(self):
+        """Ctrl+V: lyrics from the clipboard for this song, with or without timing."""
+        song = self.song
+        if not song:
+            return
+
+        def done(clipboard, result):
+            try:
+                text = clipboard.read_text_finish(result) or ''
+            except GLib.Error:
+                text = ''
+            if not self.take_lyrics(song, text, 'pasted lyrics'):
+                self.align_status = _('the clipboard has no lyrics')
+                self.area.queue_draw()
+        self.get_clipboard().read_text_async(None, done)
 
     def export_lyrics(self):
         song = self.song
@@ -1306,6 +1408,14 @@ class CaptionWindow(Gtk.ApplicationWindow):
             GLib.source_remove(self.settle_timer)
             self.settle_timer = None
         self.ticker = None
+        if self.stats_timer:
+            GLib.source_remove(self.stats_timer)
+            self.stats_timer = None
+            self._stats_tick()
+            self.stats.save(force=True)
+        if self.presence:
+            self.presence.stop()
+            self.presence = None
         if self.prealigner:
             self.prealigner.stop()
         self.aligner.cancel_all()

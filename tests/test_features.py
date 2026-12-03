@@ -426,7 +426,8 @@ def test_prealign_only_takes_untouched_line_timed_lyrics(tmp_path):
     from echotype import prealign
     line = '[00:01.00]hello there\n[00:03.00]again\n'
     assert prealign.needs_timing(line)
-    assert not prealign.needs_timing(None) and not prealign.needs_timing('just words\n')
+    assert not prealign.needs_timing(None) and not prealign.needs_timing('[ar:x]\n[Chorus]\n')
+    assert prealign.needs_timing('just words\n')  # plain lyrics are placed in the song
     assert not prealign.needs_timing('[00:01.00]<00:01.00>hello\n')
     assert not prealign.needs_timing('[tool:LRC Maker]\n' + line)
     assert not prealign.needs_timing('[x-echotype-timing:2]\n' + line)

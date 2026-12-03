@@ -39,7 +39,8 @@ def test_track_announced_twice_loads_once():
     win = SimpleNamespace(player=player, song=None, settle_timer=None, settings_window=None,
                           SETTLE_MS=30, load_song=lambda m: loaded.append(m['mpris:length']),
                           finish_capture=lambda: None, refresh_color=lambda: None,
-                          update=lambda immediate=False: None, schedule_sync=lambda: None)
+                          update=lambda immediate=False: None, schedule_sync=lambda: None,
+                          push_discord=lambda: None, stats=SimpleNamespace(loaded=lambda label: None))
     win._settled = lambda: CaptionWindow._settled(win)
     for length in (0, 60_000_000):
         player.metadata = {'xesam:title': 'Song', 'xesam:url': 'https://example.org/s',

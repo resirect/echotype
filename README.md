@@ -172,8 +172,10 @@ German and Italian work without one, and get more exact with it.
 | `Y` | Second line: translation, romanized, off |
 | `X` | Export this song's lyrics |
 | `B` | Your lyrics library |
+| `I` | Listening stats |
 | `E` | Fix this song's timing |
 | `L` | Open a lyrics file for this song |
+| `Ctrl`+`V` | Paste lyrics for this song (with or without timing) |
 | `A` | Time this song's words now |
 | `V` | Show / hide the play button and timer |
 | `Q` | Quit |
@@ -245,6 +247,32 @@ the words on screen, never the song title.
   repeat each time stamp with a translation, and TTML files. EchoType does not
   translate songs itself.
 
+## Listening stats
+
+Press `I` for how long you listened and how many lines you sang along to,
+this week and in total, and your most played songs. A song counts as played
+after 30 seconds. The stats stay on your computer
+(`~/.local/share/echotype/stats.json`); you can turn them off or clear them
+on the same page.
+
+## Discord status
+
+EchoType can show the song you are listening to in your Discord profile
+("Listening to ..."), with a progress bar and, if you like, the line being
+sung. It talks to the Discord app on your computer, so Discord must be
+running. Off by default, because it sends song titles and artists to Discord.
+
+To turn it on, Discord needs an application to name the activity:
+
+1. Open <https://discord.com/developers/applications> and sign in.
+2. **New Application**, name it `EchoType`, create it.
+3. Copy the **Application ID** from its General Information page.
+4. In EchoType: **Tab → Lyrics → Discord status**, paste the ID and turn on
+   **Show in Discord status**.
+
+Discord accepts a new status every few seconds, so the line shown can lag
+behind the song a little.
+
 ## Export
 
 `X` saves the lyrics of the current song as word-timed `.lrc`, line-timed
@@ -293,10 +321,14 @@ moment that line starts. Do this for each wrong line, then press
 previous version.
 
 **No lyrics are found.**
-You can load your own lyrics file with `L` (`.lrc`, `.elrc` and `.ttml`
-files work). Or press `A`, and EchoType writes the lyrics by listening to
-the vocals (this needs the alignment pack). These lyrics are machine-made,
-so check them in the library (`B`).
+Copy the lyrics from anywhere and press `Ctrl`+`V` in EchoType, or load a
+file with `L` (`.lrc`, `.elrc`, `.ttml` and plain `.txt` files work; a `.txt`
+with the song's file name next to it is picked up too). Lyrics without any
+timing are fine: with the alignment pack installed, EchoType finds each line
+in the song and times every word. When LRCLIB only has untimed lyrics, they
+are used the same way. Or press `A`, and EchoType writes the lyrics by
+listening to the vocals (this needs the alignment pack). These lyrics are
+machine-made, so check them in the library (`B`).
 
 More lyric sources can be turned on under **Tab → Lyrics**. They often have
 better timing, but they are unofficial services and receive the song's
@@ -333,6 +365,10 @@ there too.
   ask for them.
 - The OBS overlay (off by default) listens only on 127.0.0.1 and sends only
   the words on screen to the page, not the song title.
+- Listening stats are kept only on your computer and can be turned off or
+  cleared (`I`).
+- The Discord status (off by default) sends the song title, artist and,
+  if you choose, the current line to the Discord app on your computer.
 - EchoType keeps a small log on your computer (`~/.local/state/echotype/`),
   without song names. It is never sent anywhere; you can copy it into a bug
   report yourself.

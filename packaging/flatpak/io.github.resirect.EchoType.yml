@@ -20,6 +20,11 @@ finish-args:
   - --socket=pulseaudio
   # follow music players
   - --talk-name=org.mpris.MediaPlayer2.*
+  # optional Discord status (off by default): the Discord app's local socket
+  # (native Discord, the Discord Flatpak, Vesktop)
+  - --filesystem=xdg-run/discord-ipc-0
+  - --filesystem=xdg-run/app/com.discordapp.Discord:create
+  - --filesystem=xdg-run/.flatpak/dev.vencord.Vesktop:create
   # aligning local songs needs to read them
   - --filesystem=xdg-music:ro
   - --filesystem=xdg-download:ro

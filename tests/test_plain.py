@@ -1,0 +1,70 @@
+"""Lyrics without timing: found, kept apart from timed ones, and placed in the song."""
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+
+from echotype import lrc, providers
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def test_plain_lines_skip_tags_headings_and_blanks():
+    text = '[ar:Someone]\n[ti:Song]\n\n[Chorus]\nFirst line here\n  second   line \n...\n(ooh)\n'
+    assert lrc.plain_lines(text) == ['First line here', 'second line', '(ooh)']
+    assert lrc.timing_kind(text) == 'none'
+    assert lrc.plain_lines('[00:01.00]timed\n') == []
+    assert lrc.split_bilingual(text) == text
+
+
+def test_plain_lyrics_only_when_nothing_is_timed(monkeypatch, tmp_path):
+    monkeypatch.setattr(providers, '_cache_path', lambda metadata: tmp_path / 'cache.json')
+    plain = providers.Result('one line\nanother\n', 'LRCLIB · plain')
+    timed = providers.Result('[00:01.00]one line\n', 'NetEase')
+    assert plain.plain and not timed.plain
+    assert not providers.Result('', 'LRCLIB · instrumental', True).plain
+    metadata = {'xesam:title': 'Song', 'xesam:artist': ['Someone'], 'mpris:length': 180_000_000}
+
+    def run(*results):
+        def make(result):
+            def provider(*_args):
+                return result
+            return provider
+        monkeypatch.setattr(providers, 'lrclib', make(results[0]))
+        monkeypatch.setattr(providers, 'netease', make(results[1]))
+        monkeypatch.setattr(providers, 'better_lyrics', make(results[2]))
+        (tmp_path / 'cache.json').unlink(missing_ok=True)
+        return providers.fetch(metadata, community=True, budget=2)
+    assert run(plain, timed, None).source == 'NetEase'
+    assert run(plain, None, None).source == 'LRCLIB · plain'
+
+
+def test_place_plain_follows_the_words():
+    """Each line starts where the forced path reaches its first letter."""
+    spec = importlib.util.spec_from_file_location('worker_for_test', ROOT / 'echotype/align/worker.py')
+    try:
+        worker = importlib.util.module_from_spec(spec)
+        sys.modules['worker_for_test'] = worker
+        spec.loader.exec_module(worker)
+    finally:
+        sys.modules.pop('worker_for_test', None)
+    labels = ['-', '|', 'A', 'B']
+    frames = 300  # 6 s at 20 ms
+    logp = np.full((frames, 4), np.log(1e-3))
+    logp[:, 0] = np.log(.99)
+    for letter, at in (('A', 50), ('B', 51), ('B', 200), ('A', 201)):  # "AB" at 1.0 s, "BA" at 4.0 s
+        logp[at] = np.log(1e-3)
+        logp[at, labels.index(letter)] = np.log(.99)
+
+    class Fake:
+        index = {c: i for i, c in enumerate(labels)}
+        sep, blank = 1, 0
+
+        def chars(self, word):
+            return [c for c in word.upper() if c in 'AB']
+
+        def window(self, source, start, end):
+            return logp, 0.0
+    rows = worker.place_plain(['ab', 'ba'], np.zeros(frames * worker.HOP, np.float32), Fake())
+    assert [(round(t, 2), b) for t, b, _w in rows] == [(1.0, 'ab'), (4.0, 'ba')]

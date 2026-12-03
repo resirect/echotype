@@ -58,6 +58,10 @@ DEFAULTS = {
     'pinned_player': '',           # '' = follow whichever player is playing
     'community_sources': False,    # NetEase / Better Lyrics (unofficial, opt-in)
     'auto_align': True,            # align line-timed lyrics when the pack is installed
+    'keep_stats': True,            # listening stats on this computer only (press I)
+    'discord': False,              # song in the Discord status (sends titles to Discord)
+    'discord_app_id': '',          # from discord.com/developers, see discord.py
+    'discord_line': False,         # the line being sung instead of the artist
     'align_python': '',            # override interpreter for the alignment pack
     'sync_check': True,            # measure player latency against the speakers (local files)
     'capture_streams': False,      # record system output to align streamed songs
@@ -312,11 +316,12 @@ def undo_library(metadata, root=None):
 
 
 def sidecar_lyrics(metadata):
-    """.lrc/.elrc/.ttml beside a local audio file (never modified)."""
+    """.lrc/.elrc/.ttml (or plain .txt lyrics) beside a local audio file
+    (never modified)."""
     audio = local_audio(metadata)
     if not audio:
         return None, None
-    for suffix in ('.elrc', '.lrc', '.ttml'):
+    for suffix in ('.elrc', '.lrc', '.ttml', '.txt'):
         candidate = audio.with_suffix(suffix)
         if candidate.is_file():
             return candidate, candidate.read_text(encoding='utf-8', errors='replace')

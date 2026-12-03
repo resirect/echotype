@@ -74,9 +74,11 @@ def file_metadata(path):
 
 
 def needs_timing(text):
-    """True for plain line-timed lyrics that no tool or person has worked on."""
-    return (bool(text) and lrc.timing_kind(text) == 'line'
-            and 'x-echotype-timing' not in lrc.tags(text) and '[tool:' not in text)
+    """True for line-timed or untimed lyrics that no tool or person has worked on."""
+    if not text or 'x-echotype-timing' in lrc.tags(text) or '[tool:' in text:
+        return False
+    kind = lrc.timing_kind(text)
+    return kind == 'line' or (kind == 'none' and bool(lrc.plain_lines(text)))
 
 
 def prepare(path, community=False):

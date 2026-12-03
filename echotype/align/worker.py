@@ -45,7 +45,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent))
 from ctc import forced_align  # noqa: E402
 import models  # noqa: E402
-from echotype.lrc import parse_lrc, serialize, tags  # noqa: E402
+from echotype.lrc import parse_lrc, plain_lines, serialize, tags  # noqa: E402
 
 RATE = 16000
 ACCEPT = .18          # mean token posterior needed to trust an aligned line (English model)
@@ -351,6 +351,37 @@ class Aligner:
             score = sum(s[2] for s in mine) / len(mine)
             result.append((offset + mine[0][0] * seconds, offset + mine[-1][1] * seconds, score))
         return result
+
+
+def place_plain(bodies, vocals, aligner):
+    """Line start times for lyrics that have none: every word forced through the
+    whole song at once (the model output is shared with the line pass that
+    follows, which then times each line's words in a window around its start).
+    Returns rows like parse_lrc()."""
+    total = len(vocals) / RATE
+    logp, offset = aligner.window(vocals, 0, total)
+    tokens, owner = [], []
+    for index, body in enumerate(bodies):
+        for word in body.split():
+            chars = aligner.chars(word)
+            if tokens and chars and aligner.sep is not None:
+                tokens.append(aligner.sep)
+                owner.append(-1)
+            for c in chars:
+                tokens.append(aligner.index[c])
+                owner.append(index)
+    if not tokens:
+        raise ValueError('The lyrics have no words this aligner can read')
+    spans = forced_align(logp, tokens, aligner.blank)
+    starts = {}
+    for (first, _end, _score), index in zip(spans, owner):
+        if index >= 0 and index not in starts:
+            starts[index] = offset + first * HOP / RATE
+    rows, last = [], 0.0
+    for index, body in enumerate(bodies):
+        last = starts.get(index, last)
+        rows.append((round(last, 3), body, []))
+    return rows
 
 
 def trustworthy_prefix(timed, next_start):
@@ -774,7 +805,7 @@ def main():
     torch.set_num_threads(args.threads)
     device = pick_device(args.device)
     if args.transcribe:
-        text = ''
+        text, plain = '', []
         vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None, device)
         rows, spoken = transcribe(vocals, args.whisper, args.threads)
         script = models.detect_language(' '.join(b for _, b, _ in rows)) or 'en'
@@ -784,11 +815,12 @@ def main():
     else:
         text = Path(args.lyrics).read_text(encoding='utf-8')
         rows = parse_lrc(text)
-        if not any(body for _, body, _ in rows):
-            raise SystemExit('no timed lines to align')
+        plain = plain_lines(text)
+        if not plain and not any(body for _, body, _ in rows):
+            raise SystemExit('no lines to align')
         language = args.language
         if language == 'auto':
-            body = ' '.join(b for _, b, _ in rows)
+            body = ' '.join(plain or [b for _, b, _ in rows])
             language = models.tagged_language(text) or models.detect_language(body) or 'en'
             if (language != 'en' and models.detect_language(body) in ('en', None)
                     and not (args.allow_download or models.cached(language))):
@@ -807,6 +839,9 @@ def main():
     if not args.transcribe:
         vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None, device)
     aligner = Aligner(language, args.allow_download, device)
+    if not args.transcribe and plain:
+        emit('Placing the lines in the song', .5)
+        rows = place_plain(plain, vocals, aligner)
     only = {int(i) for i in args.only.split(',') if i.strip()} if args.only else None
     flagged = [float(t) for t in tags(text).get('x-echotype-flagged', '').split(',') if t.strip()]
     output, report = align_lines(rows, vocals, mix, aligner, only, flagged)
@@ -822,6 +857,9 @@ def main():
         header['x-echotype-language'] = language
     if report['flagged']:
         header['x-echotype-flagged'] = ','.join('%.2f' % t for t in sorted(report['flagged']))
+    if not args.transcribe and plain:
+        header['x-echotype-timing'] += ' · placed from plain lyrics'
+        report['placed'] = True
     if args.transcribe:
         header['x-echotype-transcribed'] = 'whisper-' + args.whisper
         report['transcribed'] = True

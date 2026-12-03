@@ -38,6 +38,21 @@ def parse_lrc(text):
     return sorted(lines, key=lambda row: row[0])
 
 
+def plain_lines(text):
+    """The sung lines of lyrics without any timing: tags and section headings
+    such as [Chorus] are left out. Empty when the text has timed lines."""
+    if parse_lrc(text):
+        return []
+    lines = []
+    for raw in text.splitlines():
+        line = ' '.join(raw.split())
+        if not line or TAG.match(line) or (line.startswith('[') and line.endswith(']')):
+            continue
+        if any(c.isalnum() for c in line):
+            lines.append(line)
+    return lines
+
+
 def legacy_alignment(text):
     """Word timing written by EchoType 1.x's aligner (less accurate than 2.x),
     not yet re-measured by 2.x."""

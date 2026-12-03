@@ -32,6 +32,11 @@ class Result:
     def word_timed(self):
         return timing_kind(self.text) == 'word'
 
+    @property
+    def plain(self):
+        """Lyrics without timing: used only when no source has timed ones."""
+        return not self.instrumental and timing_kind(self.text) == 'none'
+
 
 class RateLimited(OSError):
     pass
@@ -56,6 +61,7 @@ def request(url, params=None, headers=None, timeout=8):
 
 def lrclib(title, artist, album, duration):
     variants = title_variants(title)
+    plain = None  # untimed lyrics of the same recording, the last resort
     for candidate in variants:
         params = {'track_name': candidate, 'artist_name': artist}
         if album:
@@ -67,6 +73,8 @@ def lrclib(title, artist, album, duration):
             return Result('', 'LRCLIB · instrumental', True)
         if data and data.get('syncedLyrics') and durations_match(data.get('duration'), duration):
             return Result(data['syncedLyrics'], 'LRCLIB')
+        if data and data.get('plainLyrics') and not plain and durations_match(data.get('duration'), duration):
+            plain = data['plainLyrics']
     for candidate in variants:
         records = request('https://lrclib.net/api/search',
                           {'track_name': candidate, 'artist_name': artist}) or []
@@ -78,6 +86,8 @@ def lrclib(title, artist, album, duration):
             matches.sort(key=lambda r: (abs(float(r.get('duration') or duration or 0) - (duration or 0)),
                                        normalized(r.get('albumName', '')) != normalized(album or '')))
             return Result(matches[0]['syncedLyrics'], 'LRCLIB')
+    if plain:
+        return Result(plain, 'LRCLIB · plain')
     raise LookupError('LRCLIB has no synced lyrics for this recording')
 
 
@@ -208,6 +218,8 @@ def fetch(metadata, community=False, budget=9.0):
             found = [result]
             break
         found.append(result)
+    timed = [r for r in found if not r.plain]
+    found = timed or found  # plain lyrics only when nothing has timing
     if not found:
         raise LookupError('; '.join(errors) or 'No synced lyrics found')
     # Line-timed: LRCLIB is the most curated; otherwise first arrival.
