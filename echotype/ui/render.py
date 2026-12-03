@@ -6,13 +6,20 @@ gi.require_version('PangoCairo', '1.0')
 from gi.repository import Pango, PangoCairo  # noqa: E402
 
 _capital_cache = {}
+_font_cache = {}
+_fit_cache = {}   # karaoke: (text, size, font, settings) -> text scale that fits
+FIT_CACHE_SIZE = 64
 
 
 def font_description(name):
-    font = Pango.FontDescription.from_string(name)
-    if not font.get_set_fields() & Pango.FontMask.WEIGHT:
-        font.set_weight(Pango.Weight.ULTRABOLD)
-    font.set_absolute_size(160 * Pango.SCALE)
+    """Parsed once per name; Pango copies it into each layout, so sharing is safe."""
+    font = _font_cache.get(name)
+    if font is None:
+        font = Pango.FontDescription.from_string(name)
+        if not font.get_set_fields() & Pango.FontMask.WEIGHT:
+            font.set_weight(Pango.Weight.ULTRABOLD)
+        font.set_absolute_size(160 * Pango.SCALE)
+        _font_cache[name] = font
     return font
 
 
@@ -90,15 +97,26 @@ def draw_line(cr, width, height, words, position, end, font_name, text_scale=.3,
     layout.set_alignment(Pango.Alignment.CENTER)
     layout.set_wrap(Pango.WrapMode.WORD_CHAR)
     layout.set_spacing(int(-capital.height * .12 * Pango.SCALE))
-    scale = text_scale * .62
-    for _ in range(12):
-        sy = height * scale / capital.height
-        sx = sy * letter_width
-        layout.set_width(int(width * .9 / sx * Pango.SCALE))
-        _ink, rect = layout.get_pixel_extents()
-        if layout.get_line_count() <= max_rows and rect.height * sy <= height * .78:
-            break
-        scale *= .88
+    # Shrink until the line fits; the answer is the same on every frame of
+    # the line, so it is looked up instead of laid out up to 12 times.
+    key = (text, width, height, font_name, text_scale, letter_width, max_rows)
+    scale = _fit_cache.get(key)
+    if scale is None:
+        scale = text_scale * .62
+        for _ in range(12):
+            sy = height * scale / capital.height
+            layout.set_width(int(width * .9 / (sy * letter_width) * Pango.SCALE))
+            _ink, rect = layout.get_pixel_extents()
+            if layout.get_line_count() <= max_rows and rect.height * sy <= height * .78:
+                break
+            scale *= .88
+        if len(_fit_cache) >= FIT_CACHE_SIZE:
+            _fit_cache.clear()
+        _fit_cache[key] = scale
+    sy = height * scale / capital.height
+    sx = sy * letter_width
+    layout.set_width(int(width * .9 / sx * Pango.SCALE))
+    _ink, rect = layout.get_pixel_extents()
     x = (width - layout.get_width() / Pango.SCALE * sx) / 2
     top = height / 2 - (rect.y + rect.height / 2) * sy + offset_y
     rgb = tuple(v / 255 for v in color)

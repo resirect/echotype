@@ -55,7 +55,6 @@ class CaptionWidget(Gtk.Window):
         LayerShell.set_keyboard_mode(self, LayerShell.KeyboardMode.NONE)
         self.area = Gtk.DrawingArea()
         self.area.set_draw_func(self.draw)
-        self.area.add_tick_callback(self.tick)
         self.set_child(self.area)
         click = Gtk.GestureClick(button=0)  # any button
         click.connect('pressed', self.clicked)
@@ -81,10 +80,6 @@ class CaptionWidget(Gtk.Window):
         self.area.set_size_request(width, height)
         self.set_default_size(width, height)
         self.area.queue_draw()
-
-    def tick(self, *args):
-        self.main.update()  # the hidden window gets no frames of its own
-        return GLib.SOURCE_CONTINUE
 
     def clicked(self, gesture, presses, x, y):
         if presses == 2 or gesture.get_current_button() == 3:

@@ -55,3 +55,21 @@ def test_lone_punctuation_is_never_a_caption():
     assert texts == ['БАТА\u00a0-', 'БАТАЛЬОН', 'ЭМО,', 'ДА'], texts
     timed = captions.build([(0.0, 'бах - бабах', [(0.0, 'бах'), (0.5, '-'), (1.0, 'бабах')])], 10, count=1)
     assert [c[2] for c in timed.cues] == ['БАХ\u00a0-', 'БАБАХ']
+
+
+def test_next_event_lists_every_moment_the_picture_can_change():
+    text = ('[00:01.00]<00:01.00>one <00:01.50>two <00:02.00>three\n[00:03.00]\n'
+            '[00:08.00]<00:08.00>four <00:08.40>five\n')
+    track = build(parse_lrc(text), 12.0, count=2)
+    shown = {track.at(t / 100) for t in range(0, 1200)}
+    # Stepping from event to event sees every caption the track has.
+    seen, position = {track.at(0.0)}, 0.0
+    while (event := track.next_event(position)) is not None:
+        assert event > position
+        seen.add(track.at(event))
+        position = event
+    assert seen == shown
+    # (MUSIC) and karaoke lines start and end on events too.
+    for start, end in track.music:
+        assert track.in_music(start) and track.next_event(start - .01) <= start
+    assert track.next_event(position) is None

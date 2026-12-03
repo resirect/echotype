@@ -1,6 +1,7 @@
 """Main caption window (GTK4)."""
 import bisect
 import logging
+import math
 import os
 import re
 import sys
@@ -86,6 +87,7 @@ class Song:
         self.source = ''
         self.track = captions.Track()
         self.second = []         # (start, translation, romanization) per line
+        self.second_starts = []  # their starts, for bisect
         self.status = _('Looking up lyrics…')
         self.instrumental = False
         self.capture = None      # WAV recorded from the system output (streamed songs)
@@ -117,9 +119,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.line = None        # karaoke mode: index into song.track.lines
         self.fade = CaptionFade()
         self.align_status = ''
-        self.overlay_server = self.overlay_feed = self.overlay_timer = None
+        self.overlay_server = self.overlay_feed = None
         self.overlay_error = ''
         self._overlay_font = (None, '', 800)
+        self.wake_timer = None    # next update(), see schedule()
+        self.ticker = None        # (widget, token) while a frame tick runs
+        self.last_tick = 0
         self.note, self.note_timer = '', None   # short on-screen message
         self.told_streamed = False
         self.settings_window = None
@@ -159,7 +164,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.load_demo()
         else:
             self.watcher = PlayerWatcher(self.on_player, settings['pinned_player'])
-        self.area.add_tick_callback(self.tick)
+        self.area.connect('resize', lambda *_: self.check_collapsed())
         self.refresh_color()
         GLib.timeout_add_seconds(20, self._color_timer)
         if eclog.crashed_before() and not demo:
@@ -348,6 +353,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         song.second = [(row[0], extra['tr'].get(i, ''),
                         extra['ro'].get(i, '') or romanize.romanize(row[1].replace('|', ' '), local))
                        for i, row in enumerate(bodies)]
+        song.second_starts = [row[0] for row in song.second]
         song.track = captions.build(rows, song.duration, self.settings['words'],
                                     self.settings['manual_breaks'])
 
@@ -488,14 +494,70 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.area.queue_draw()
 
     # --- frame loop -----------------------------------------------------------
-    def tick(self, widget, clock):
+    # Nothing runs on every display frame unless something moves. A timer
+    # wakes update() when the picture is due to change (the next caption,
+    # karaoke line or (MUSIC) boundary, the transport's next second) or after
+    # a short fallback; a frame-clock tick runs only while a caption fades in
+    # or a karaoke line is swept. An always-on tick kept the compositor
+    # drawing at the display's refresh rate even with nothing on screen.
+    POLL_PLAYING = .25
+    POLL_IDLE = 1.0
+    MIN_FRAME_US = 11000   # above ~90 Hz, animate on every other frame
+
+    def check_collapsed(self):
         # Wide windows: settings sit beside the captions (which re-centre);
         # narrow ones: settings slide over them.
         collapsed = self.get_width() < 760
         if self.split.get_collapsed() != collapsed:
             self.split.set_collapsed(collapsed)
+
+    def schedule(self, position, playing, animating):
+        """Arrange the next update(): a frame tick while animating, and a
+        timer for the next change of what is shown."""
+        surface = None
+        if animating:
+            if self.get_mapped():
+                surface = self.area
+            elif self.widget and self.widget.get_mapped():
+                surface = self.widget.area
+        if (self.ticker[0] if self.ticker else None) is not surface:
+            self.ticker = None   # an old tick sees this and removes itself
+            if surface is not None:
+                token = object()
+                self.ticker = (surface, token)
+                surface.add_tick_callback(self.tick, token)
+        delay = self.POLL_PLAYING if playing or self.fix_window else self.POLL_IDLE
+        song = self.song
+        if playing and song:
+            rate = (self.player.rate if self.player and not self.demo else 1.0) or 1.0
+            event = song.track.next_event(position)
+            if event is not None:
+                delay = min(delay, (event - position) / rate + .002)
+            if self.caption and self.line is None and self.settings['second_line'] != 'off':
+                # The line under the caption follows the lyric line's own start.
+                index = bisect.bisect_right(song.second_starts, position + 1e-3)
+                if index < len(song.second_starts):
+                    delay = min(delay, (song.second_starts[index] - position) / rate + .002)
+            if self.settings['show_progress']:
+                shown = self.position()
+                delay = min(delay, (math.floor(shown) + 1 - shown) / rate + .002)
+        if self.wake_timer:
+            GLib.source_remove(self.wake_timer)
+        self.wake_timer = GLib.timeout_add(max(1, int(delay * 1000)), self._wake)
+
+    def _wake(self):
+        self.wake_timer = None
+        self.check_collapsed()
         self.update()
-        self.update_welcome()
+        return False
+
+    def tick(self, widget, clock, token):
+        if not self.ticker or self.ticker[1] is not token:
+            return GLib.SOURCE_REMOVE
+        now = clock.get_frame_time()
+        if now - self.last_tick >= self.MIN_FRAME_US:
+            self.last_tick = now
+            self.update()
         return GLib.SOURCE_CONTINUE
 
     # --- first run ------------------------------------------------------------
@@ -574,7 +636,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         frame = (caption, round(self.fade.progress(now, self.settings['motion_seconds']), 2),
                  int(self.position()), bool(player and player.playing),
                  song.track.in_music(position) if song else False, self.align_status,
-                 song.status if song else '', round(position, 2) if self.line is not None else None)
+                 song.status if song else '', round(position, 2) if self.line is not None else None,
+                 self.second_line())
         if self.fix_window:
             self.fix_window.follow(position)
         recorder = self.recorder
@@ -593,6 +656,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 self.widget.area.queue_draw()
         if self.overlay_feed:
             self.feed_overlay(position)
+        self.update_welcome()
+        playing = bool(self.demo or (player and player.playing))
+        animating = bool(caption) and (frame[1] < 1 or (self.line is not None and playing))
+        self.schedule(position, playing, animating)
 
     # --- drawing --------------------------------------------------------------
     def draw_words(self, cr, width, height, color, scale=None):
@@ -631,7 +698,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         at = self.position() - self.offset()
         if self.line is not None:   # karaoke: the shown line, also while it shows early
             at = song.track.lines[self.line][1]
-        index = bisect.bisect_right([row[0] for row in song.second], at + 1e-3) - 1
+        index = bisect.bisect_right(song.second_starts, at + 1e-3) - 1
         return song.second[index][1 if mode == 'translation' else 2] if index >= 0 else ''
 
     def cycle_second_line(self):
@@ -661,11 +728,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
     # --- OBS overlay ----------------------------------------------------------
     def set_overlay(self, on):
         """Start or stop the overlay page; '' or why it could not start."""
-        if self.overlay_timer:
-            GLib.source_remove(self.overlay_timer)
         if self.overlay_server:
             self.overlay_server.stop()
-        self.overlay_server = self.overlay_feed = self.overlay_timer = None
+        self.overlay_server = self.overlay_feed = None
         self.overlay_error = ''
         if not on:
             return ''
@@ -674,17 +739,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if error:
             self.overlay_error = error
             return error
+        # Fed from update(), which runs on timers (see schedule()), so a
+        # minimized window does not freeze the stream; the page animates the
+        # sweep and the fade itself from the clock it is sent.
         self.overlay_server, self.overlay_feed = server, overlay.Feed(server)
-        # Its own beat: a minimized or hidden window gets no frames, and the
-        # stream must not freeze while EchoType is out of sight.
-        self.overlay_timer = GLib.timeout_add(33, self._overlay_tick)
         return ''
-
-    def _overlay_tick(self):
-        if not self.overlay_feed:
-            return False
-        self.update()
-        return True
 
     def overlay_style(self):
         s = self.settings
@@ -733,6 +792,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             old, self.widget = self.widget, None
             self.present()
             old.destroy()
+        # The frame tick follows whichever surface is showing (see schedule()).
+        GLib.idle_add(lambda: (self.update(), False)[1])
         return True
 
     def draw(self, area, cr, width, height):
@@ -1204,6 +1265,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.widget = None
         self.finish_capture(submit=False)
         self.set_overlay(False)
+        if self.wake_timer:
+            GLib.source_remove(self.wake_timer)
+            self.wake_timer = None
+        self.ticker = None
         if self.prealigner:
             self.prealigner.stop()
         self.aligner.cancel_all()

@@ -114,8 +114,27 @@ class Track:
         return ''
 
     def in_music(self, position):
-        index = bisect.bisect_right([s for s, _ in self.music], position) - 1
+        index = bisect.bisect_right(self.music_starts, position) - 1
         return index >= 0 and position < self.music[index][1]
+
+    @property
+    def music_starts(self):
+        cached = self.__dict__.get('_music_starts')
+        if cached is None or len(cached) != len(self.music):
+            cached = self.__dict__['_music_starts'] = [start for start, _ in self.music]
+        return cached
+
+    def next_event(self, position):
+        """The first time after ``position`` at which what is shown can change
+        (a caption, karaoke line or (MUSIC) starts or ends), or None."""
+        events = self.__dict__.get('_events')
+        if events is None:
+            times = set(self.starts) | {end for _, end, _ in self.cues}
+            times |= {t for span in self.music for t in span}
+            times |= {t for line in self.lines for t in line[:3]}
+            events = self.__dict__['_events'] = sorted(times)
+        index = bisect.bisect_right(events, position + 1e-6)
+        return events[index] if index < len(events) else None
 
     def next_change(self, position):
         index = bisect.bisect_right(self.starts, position)
