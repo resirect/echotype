@@ -408,6 +408,15 @@ jump back to an old value.
    together with their neighbouring lines; lines that still fail keep their
    original line timing and are marked for tap-fixing.
 
+Before step 2, all the words are also force-aligned through the whole song
+at once, which places every line. Where that placement agrees with a line's
+time stamp to within a second, the line is searched for from the placement,
+which is usually closer; otherwise the stamp is trusted. On the test songs
+this raised words within 0.2 s from 88.2% to 91.4%. Lyrics without any
+timing use the placement alone (89.5% on the same songs), so a song whose
+lyrics differ from what is sung (a missing or extra verse) can throw them off
+from there on.
+
 The alignment pack installs PyTorch (CPU), Demucs and the aligner model with
 `uv` or Python 3.10–3.12. It runs at low CPU priority.
 

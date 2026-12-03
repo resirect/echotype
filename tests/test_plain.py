@@ -40,8 +40,7 @@ def test_plain_lyrics_only_when_nothing_is_timed(monkeypatch, tmp_path):
     assert run(plain, None, None).source == 'LRCLIB · plain'
 
 
-def test_place_plain_follows_the_words():
-    """Each line starts where the forced path reaches its first letter."""
+def load_worker():
     spec = importlib.util.spec_from_file_location('worker_for_test', ROOT / 'echotype/align/worker.py')
     try:
         worker = importlib.util.module_from_spec(spec)
@@ -49,6 +48,12 @@ def test_place_plain_follows_the_words():
         spec.loader.exec_module(worker)
     finally:
         sys.modules.pop('worker_for_test', None)
+    return worker
+
+
+def test_place_plain_follows_the_words():
+    """Each line starts where the forced path reaches its first letter."""
+    worker = load_worker()
     labels = ['-', '|', 'A', 'B']
     frames = 300  # 6 s at 20 ms
     logp = np.full((frames, 4), np.log(1e-3))
@@ -91,3 +96,22 @@ def test_one_pasted_line_is_not_lyrics():
     assert CaptionWindow.take_lyrics(win, song, 'first line\nsecond line\n', 'pasted lyrics')
     assert CaptionWindow.take_lyrics(win, song, '[00:01.00]one timed line\n', 'pasted lyrics')
     assert len(used) == 2
+
+
+def test_refine_starts_moves_only_agreeing_lines(monkeypatch):
+    """Line stamps move to the whole-song placement where the two agree; a line
+    the placement put far away keeps its stamp, and word-timed lines are left alone."""
+    worker = load_worker()
+    placed = {'one': 10.3, 'two': 20.0, 'three': 26.0}
+    monkeypatch.setattr(worker, 'place_plain', lambda bodies, vocals, aligner: [
+        (placed[b], b, []) for b in bodies])
+    rows = [(10.0, 'one', []), (14.0, '', []), (21.5, 'two', []), (30.0, 'three', []),
+            (40.0, 'four', [(40.0, 'four')])]
+    out = worker.refine_starts(rows, None, None, agree=1.0)
+    assert out == [(10.3, 'one', []),       # 0.3 s apart: moved
+                   (14.0, '', []),
+                   (21.5, 'two', []),       # 1.5 s apart: kept
+                   (30.0, 'three', []),     # 4 s apart: kept
+                   (40.0, 'four', [(40.0, 'four')])]
+    assert worker.refine_starts(rows, None, None, agree=2.0)[2] == (20.0, 'two', [])
+    assert worker.refine_starts(rows[:1], None, None) == rows[:1]

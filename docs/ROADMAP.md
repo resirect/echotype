@@ -81,6 +81,9 @@ Status of the 2.0 rebuild.
 - Discord status (off by default), through the Discord app's local socket; needs an
   application ID from the Discord developer portal.
 - CTC alignment reads emissions one frame at a time (same result, far less memory).
+- Line-timed lyrics use the same whole-song placement: a line whose stamp is within 1 s of
+  where the placement put it is searched for from the placement. Test songs: 91.4% of words
+  within 0.2 s (was 88.2%), no song worse by more than one word, slightly faster overall.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
@@ -93,6 +96,8 @@ Status of the 2.0 rebuild.
 - Skipping the exact re-check of lines the fast pass scores far below the bar: lines were
   rescued from as low as 0.28x the bar; the safest cut saved under 3% of the time and lost one.
 - Caching exact model runs: no window is ever computed twice.
+- Trusting the whole-song placement up to 2.5 s from a line's stamp (instead of 1 s): about the
+  same total, but on one song a placement that had drifted 2-2.6 s moved lines the wrong way.
 - Faster vocal separation by treating tiny (denormal) numbers as zero: same output, but no
   measurable speed change once warmed up.
 - Separating only the parts of a song near its lyrics: the search windows cover about 95% of
@@ -118,3 +123,8 @@ Status of the 2.0 rebuild.
 `scratch` method: take a hand-timed ELRC, keep only jittered (±0.5 s) line stamps, align, compare
 word onsets. Song A (hand-timed): 77% of words within 0.2 s vs 31% for the 1.x syllable estimate.
 Song B (reference itself machine-made): 64% vs 42%.
+
+Plain lyrics (after 2.2.1): the same test songs with every time stamp removed. Placing the
+lines by forcing all words through the whole song, then the usual line pass: 89.5% of words
+within 0.2 s, against 88.2% from the jittered line stamps. Better on most songs; one short
+song dropped from 76% to 39%: from its sixth line on, the placement drifted 2-24 s late.

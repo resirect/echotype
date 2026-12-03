@@ -52,6 +52,7 @@ ACCEPT = .18          # mean token posterior needed to trust an aligned line (En
 ACCEPT_LARGE = .40    # XLSR models are confident even when wrong; .40 kept big misses at the old level (Russian test)
 EARLY, LATE = 1.2, 1.6  # search window around the LRC stamp
 TRUST_EARLY, TRUST_LATE = .8, 1.2  # accepted onset must stay this close to the stamp
+AGREE = 1.0  # see refine_starts(); 2.5 s let a placement that had drifted move lines
 TAP_SLACK = .35  # a line the user tapped: onset must stay this close to the tap
 MAX_WINDOW = 24.0
 REPAIR_BELOW = .15  # lines scoring under accept + this get a second, block pass
@@ -382,6 +383,27 @@ def place_plain(bodies, vocals, aligner):
         last = starts.get(index, last)
         rows.append((round(last, 3), body, []))
     return rows
+
+
+def refine_starts(rows, vocals, aligner, agree=None):
+    """Line-timed lyrics: place the same words through the whole song (see
+    place_plain()) and, where that agrees with a line's stamp to within
+    ``agree`` seconds, search for the line from the placed start, which is
+    usually closer than the stamp. Where they disagree the stamp is kept: the
+    placement can lose its way in a song, a file's stamps rarely do."""
+    agree = AGREE if agree is None else agree
+    index = [i for i, row in enumerate(rows) if row[1] and not row[2]]
+    if len(index) < 2:
+        return rows
+    try:
+        placed = place_plain([rows[i][1] for i in index], vocals, aligner)
+    except ValueError:
+        return rows
+    out = list(rows)
+    for i, (start, _body, _words) in zip(index, placed):
+        if abs(start - rows[i][0]) <= agree:
+            out[i] = (start, rows[i][1], rows[i][2])
+    return sorted(out, key=lambda row: row[0])
 
 
 def trustworthy_prefix(timed, next_start):
@@ -843,6 +865,9 @@ def main():
         emit('Placing the lines in the song', .5)
         rows = place_plain(plain, vocals, aligner)
     only = {int(i) for i in args.only.split(',') if i.strip()} if args.only else None
+    if not args.transcribe and not plain and only is None:
+        emit('Placing the lines in the song', .5)
+        rows = refine_starts(rows, vocals, aligner)
     flagged = [float(t) for t in tags(text).get('x-echotype-flagged', '').split(',') if t.strip()]
     output, report = align_lines(rows, vocals, mix, aligner, only, flagged)
     header = {k: v for k, v in tags(text).items() if k in ('ar', 'ti', 'al', 'length', 'x-echotype-lines')
