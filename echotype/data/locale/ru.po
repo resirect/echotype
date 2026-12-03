@@ -141,19 +141,19 @@ msgstr "Исправить тайминг"
 msgid " · re-align needs the audio"
 msgstr " · нужен звук"
 
-#: echotype/ui/library.py:18 echotype/ui/window.py:331
+#: echotype/ui/library.py:18 echotype/ui/window.py:344
 msgid "word timing"
 msgstr "тайминг слов"
 
-#: echotype/ui/library.py:18 echotype/ui/window.py:331
+#: echotype/ui/library.py:18 echotype/ui/window.py:344
 msgid "mixed timing"
 msgstr "смешанный тайминг"
 
-#: echotype/ui/library.py:18 echotype/ui/window.py:331
+#: echotype/ui/library.py:18 echotype/ui/window.py:344
 msgid "line timing"
 msgstr "тайминг строк"
 
-#: echotype/ui/library.py:108 echotype/ui/window.py:1091
+#: echotype/ui/library.py:108 echotype/ui/window.py:1161
 msgid "Cancel"
 msgstr "Отмена"
 
@@ -285,7 +285,7 @@ msgstr "Порт"
 msgid "Change it only if another program uses this one"
 msgstr "Меняйте, только если этот порт занят другой программой"
 
-#: echotype/ui/settings.py:235 echotype/ui/window.py:1186
+#: echotype/ui/settings.py:235 echotype/ui/window.py:1256
 msgid "Copied"
 msgstr "Скопировано"
 
@@ -661,7 +661,7 @@ msgstr "Намного быстрее; если видеокарта занят�
 msgid "Needs a PyTorch with CUDA: about 3 GB to download"
 msgstr "Нужен PyTorch с CUDA: около 3 ГБ загрузки"
 
-#: echotype/ui/settings.py:495 echotype/ui/settings.py:512 echotype/ui/window.py:1146
+#: echotype/ui/settings.py:495 echotype/ui/settings.py:512 echotype/ui/window.py:1216
 msgid "Update"
 msgstr "Обновить"
 
@@ -673,7 +673,7 @@ msgstr "Выберите изображение"
 msgid "Images"
 msgstr "Изображения"
 
-#: echotype/ui/settings.py:90 echotype/ui/window.py:851
+#: echotype/ui/settings.py:90 echotype/ui/window.py:921
 msgid "A few big words"
 msgstr "Крупные слова"
 
@@ -713,11 +713,11 @@ msgstr "Не удалось определить на этом рабочем с
 msgid "Off"
 msgstr "Выкл."
 
-#: echotype/ui/settings.py:143 echotype/ui/window.py:642
+#: echotype/ui/settings.py:143 echotype/ui/window.py:717
 msgid "Translation"
 msgstr "Перевод"
 
-#: echotype/ui/settings.py:143 echotype/ui/window.py:642
+#: echotype/ui/settings.py:143 echotype/ui/window.py:717
 msgid "Romanized"
 msgstr "Латиницей"
 
@@ -809,7 +809,7 @@ msgstr "На рабочем столе, под окнами"
 msgid "Widget mode is not available here: this desktop does not offer it to Flatpak apps. The install script version of EchoType can use it"
 msgstr "Режим виджета здесь недоступен: это окружение не даёт его приложениям Flatpak. Версия EchoType, установленная скриптом, его поддерживает"
 
-#: echotype/ui/widget.py:66
+#: echotype/ui/widget.py:65
 msgid "Double-click or right-click: back to the window · Scroll: size"
 msgstr "Двойной щелчок или правая кнопка: назад в окно · Колесо: размер"
 
@@ -817,283 +817,287 @@ msgstr "Двойной щелчок или правая кнопка: назад
 msgid "EchoType widget"
 msgstr "Виджет EchoType"
 
-#: echotype/ui/widget.py:122
+#: echotype/ui/widget.py:117
 msgid "Play a song"
 msgstr "Включите песню"
 
-#: echotype/ui/window.py:48
+#: echotype/ui/window.py:49
 msgid "Library"
 msgstr "Библиотека"
 
-#: echotype/ui/window.py:48
+#: echotype/ui/window.py:49
 msgid "File beside the song"
 msgstr "Файл рядом с песней"
 
-#: echotype/ui/window.py:49
+#: echotype/ui/window.py:50
 msgid "previous version"
 msgstr "предыдущая версия"
 
-#: echotype/ui/window.py:50
+#: echotype/ui/window.py:51
 msgid "transcribed by Whisper (may contain mistakes)"
 msgstr "распознано Whisper (возможны ошибки)"
 
-#: echotype/ui/window.py:89
+#: echotype/ui/window.py:91
 msgid "Looking up lyrics…"
 msgstr "Поиск текста…"
 
-#: echotype/ui/window.py:1003
+#: echotype/ui/window.py:1073
 msgid "using the fixed colour"
 msgstr "используется заданный цвет"
 
-#: echotype/ui/window.py:55
+#: echotype/ui/window.py:56
 msgid "aligned · "
 msgstr "выровнено · "
 
-#: echotype/ui/window.py:306
+#: echotype/ui/window.py:319
 msgid "No synced lyrics found · press L to load a .lrc file"
 msgstr "Синхронизированный текст не найден · нажмите L, чтобы загрузить файл .lrc"
 
-#: echotype/ui/window.py:390
+#: echotype/ui/window.py:404
 msgid "aligning words…"
 msgstr "выравнивание слов…"
 
-#: echotype/ui/window.py:399
+#: echotype/ui/window.py:413
 msgid "transcription needs a pack update (Tab → Timing)"
 msgstr "для распознавания нужно обновить пакет (Tab → Тайминг)"
 
-#: echotype/ui/window.py:407
+#: echotype/ui/window.py:421
 msgid "no lyrics found · transcribing the vocals…"
 msgstr "текст не найден · распознаётся вокал…"
 
-#: echotype/ui/window.py:417
+#: echotype/ui/window.py:431
 msgid "recording needs GStreamer \"good\" plugins or parec"
 msgstr "для записи нужны плагины GStreamer «good» или parec"
 
-#: echotype/ui/window.py:540
+#: echotype/ui/window.py:610
 msgid "Starting the download…"
 msgstr "Начинается загрузка…"
 
-#: echotype/ui/window.py:645
+#: echotype/ui/window.py:720
 msgid ": none for this song"
 msgstr ": для этой песни нет"
 
-#: echotype/ui/window.py:1146
+#: echotype/ui/window.py:1216
 msgid "Restart"
 msgstr "Перезапустить"
 
-#: echotype/ui/window.py:1146 echotype/ui/window.py:1154
+#: echotype/ui/window.py:1216 echotype/ui/window.py:1224
 msgid "What's new"
 msgstr "Что нового"
 
-#: echotype/ui/window.py:1146
+#: echotype/ui/window.py:1216
 msgid "Copy command"
 msgstr "Скопировать команду"
 
-#: echotype/ui/window.py:1171
+#: echotype/ui/window.py:1241
 msgid "EchoType update"
 msgstr "Обновление EchoType"
 
-#: echotype/ui/window.py:1263
+#: echotype/ui/window.py:1337
 msgid "Debug info copied. It has no song names; check it before sending."
 msgstr "Отладочная информация скопирована. Названий песен в ней нет; проверьте её перед отправкой."
 
-#: echotype/ui/window.py:310
+#: echotype/ui/window.py:323
 msgid "Instrumental"
 msgstr "Инструментал"
 
-#: echotype/ui/window.py:370
+#: echotype/ui/window.py:384
 msgid "alignment pack not installed (Tab → Timing)"
 msgstr "пакет выравнивания не установлен (Tab → Тайминг)"
 
-#: echotype/ui/window.py:426 echotype/ui/window.py:584
+#: echotype/ui/window.py:440 echotype/ui/window.py:655
 msgid "recording failed: "
 msgstr "ошибка записи: "
 
-#: echotype/ui/window.py:524
+#: echotype/ui/window.py:594
 msgid "Want every word to light up exactly when it is sung? Word timing runs on this computer and needs a one-time 1.5 GB download."
 msgstr "Хотите, чтобы каждое слово появлялось точно в момент, когда его поют? Тайминг слов работает на этом компьютере, нужна разовая загрузка 1,5 ГБ."
 
-#: echotype/ui/window.py:528
+#: echotype/ui/window.py:598
 msgid "Set up word timing"
 msgstr "Настроить тайминг слов"
 
-#: echotype/ui/window.py:547
+#: echotype/ui/window.py:617
 msgid "Try again"
 msgstr "Попробовать снова"
 
-#: echotype/ui/window.py:582
+#: echotype/ui/window.py:653
 msgid "recording for alignment %d%%"
 msgstr "запись для выравнивания %d%%"
 
-#: echotype/ui/window.py:588
+#: echotype/ui/window.py:659
 msgid "aligning recorded song…"
 msgstr "выравнивание записанной песни…"
 
-#: echotype/ui/window.py:621 echotype/ui/window.py:713
+#: echotype/ui/window.py:696 echotype/ui/window.py:780
 msgid "(MUSIC)"
 msgstr "(МУЗЫКА)"
 
-#: echotype/ui/window.py:642
+#: echotype/ui/window.py:717
 msgid "Second line off"
 msgstr "Вторая строка выключена"
 
-#: echotype/ui/window.py:1057
+#: echotype/ui/window.py:1127
 msgid "Load lyrics for this song"
 msgstr "Загрузить текст для этой песни"
 
-#: echotype/ui/window.py:1059
+#: echotype/ui/window.py:1129
 msgid "Lyrics (.lrc, .elrc, .ttml)"
 msgstr "Тексты (.lrc, .elrc, .ttml)"
 
-#: echotype/ui/window.py:1075
+#: echotype/ui/window.py:1145
 msgid "that file has no timed lyrics"
 msgstr "в этом файле нет текста с таймингом"
 
-#: echotype/ui/window.py:1089 echotype/ui/window.py:1110
+#: echotype/ui/window.py:1159 echotype/ui/window.py:1180
 msgid "Export lyrics"
 msgstr "Экспорт текста"
 
-#: echotype/ui/window.py:224
+#: echotype/ui/window.py:237
 msgid "Streamed song: words early or late? ( ) for this player, [ ] for this song"
 msgstr "Песня из сети: текст спешит или отстаёт? ( ) — для плеера, [ ] — для песни"
 
-#: echotype/ui/window.py:382
+#: echotype/ui/window.py:396
 msgid "streamed track · turn on \"Align streamed songs\" in Tab → Timing"
 msgstr "песня из сети · включите «Выравнивать песни из сети» в Tab → Тайминг"
 
-#: echotype/ui/window.py:518
+#: echotype/ui/window.py:588
 msgid "Play a song in any music player.\nIts lyrics appear here, a few big words at a time."
 msgstr "Включите песню в любом плеере.\nЕё текст появится здесь, по несколько крупных слов."
 
-#: echotype/ui/window.py:534
+#: echotype/ui/window.py:604
 msgid "Tab  settings   ·   B  lyrics library   ·   F  fullscreen   ·   Q  quit"
 msgstr "Tab  настройки   ·   B  библиотека   ·   F  полный экран   ·   Q  выход"
 
-#: echotype/ui/window.py:546
+#: echotype/ui/window.py:616
 msgid "Setup failed: %s"
 msgstr "Ошибка установки: %s"
 
-#: echotype/ui/window.py:1130
+#: echotype/ui/window.py:1200
 msgid "Saved "
 msgstr "Сохранено: "
 
-#: echotype/ui/window.py:1159
+#: echotype/ui/window.py:1229
 msgid "Hide until the next version"
 msgstr "Скрыть до следующей версии"
 
-#: echotype/ui/window.py:167
+#: echotype/ui/window.py:180
 msgid "EchoType closed unexpectedly last time. Tab → Lyrics → Copy debug info shows why."
 msgstr "В прошлый раз EchoType закрылся неожиданно. Tab → Тексты → Скопировать отладочную информацию покажет почему."
 
-#: echotype/ui/window.py:260
+#: echotype/ui/window.py:273
 msgid "synced to speakers (player clock %.2f s ahead)"
 msgstr "сверено со звуком (плеер спешит на %.2f с)"
 
-#: echotype/ui/window.py:261
+#: echotype/ui/window.py:274
 msgid "synced to speakers (player clock %.2f s behind)"
 msgstr "сверено со звуком (плеер отстаёт на %.2f с)"
 
-#: echotype/ui/window.py:332
+#: echotype/ui/window.py:345
 msgid "untimed lyrics"
 msgstr "текст без тайминга"
 
-#: echotype/ui/window.py:550
+#: echotype/ui/window.py:620
 msgid "Setting up word timing, step %d of %d:\n%s…"
 msgstr "Настройка тайминга слов, шаг %d из %d:\n%s…"
 
-#: echotype/ui/window.py:553
+#: echotype/ui/window.py:623
 msgid "Word timing is ready. Songs are timed automatically the first time you play them, in the background (a few minutes each)."
 msgstr "Тайминг слов готов. Песни обрабатываются автоматически при первом воспроизведении, в фоне (по несколько минут)."
 
-#: echotype/ui/window.py:750
-msgid "Play a song in any music player"
-msgstr "Включите песню в любом плеере"
+#: echotype/ui/window.py:819
+msgid "No D-Bus session: music players cannot be followed"
+msgstr "Нет сеанса D-Bus: следить за плеерами невозможно"
 
-#: echotype/ui/window.py:750
-msgid "Waiting for track info"
-msgstr "Ожидание данных о треке"
-
-#: echotype/ui/window.py:557
+#: echotype/ui/window.py:627
 msgid "The download finished, but word timing does not start. Open settings (Tab) → Timing to reinstall it."
 msgstr "Загрузка завершена, но тайминг слов не запускается. Откройте настройки (Tab) → Тайминг и переустановите его."
 
-#: echotype/ui/window.py:1038
+#: echotype/ui/window.py:820
+msgid "Play a song in any music player"
+msgstr "Включите песню в любом плеере"
+
+#: echotype/ui/window.py:820
+msgid "Waiting for track info"
+msgstr "Ожидание данных о треке"
+
+#: echotype/ui/window.py:1108
 msgid "Image unreadable; "
 msgstr "Изображение не читается; "
 
-#: echotype/ui/window.py:1128
+#: echotype/ui/window.py:1198
 msgid "Could not save: "
 msgstr "Не удалось сохранить: "
 
-#: echotype/ui/window.py:476
+#: echotype/ui/window.py:490
 msgid "re-aligned %d of %d tapped lines"
 msgstr "заново выровнено %d из %d отмеченных строк"
 
-#: echotype/ui/window.py:477
+#: echotype/ui/window.py:491
 msgid "aligned %d of %d lines"
 msgstr "выровнено %d из %d строк"
 
-#: echotype/ui/window.py:1014
+#: echotype/ui/window.py:1084
 msgid "From the album art"
 msgstr "Из обложки альбома"
 
-#: echotype/ui/window.py:1015
+#: echotype/ui/window.py:1085
 msgid "Album art has no colour, so white"
 msgstr "На обложке нет цвета, поэтому белый"
 
-#: echotype/ui/window.py:1017
+#: echotype/ui/window.py:1087
 msgid "No album art; "
 msgstr "Обложки нет; "
 
-#: echotype/ui/window.py:1027
+#: echotype/ui/window.py:1097
 msgid "No wallpaper found; choose an image"
 msgstr "Обои не найдены; выберите изображение"
 
-#: echotype/ui/window.py:485
+#: echotype/ui/window.py:499
 msgid " · allow downloads in Tab → Timing"
 msgstr " · разрешите загрузку в Tab → Тайминг"
 
-#: echotype/ui/window.py:487
+#: echotype/ui/window.py:501
 msgid "alignment failed: "
 msgstr "ошибка выравнивания: "
 
-#: echotype/ui/window.py:1034
+#: echotype/ui/window.py:1104
 msgid "Your desktop's accent colour"
 msgstr "Акцентный цвет рабочего стола"
 
-#: echotype/ui/window.py:484
+#: echotype/ui/window.py:498
 msgid "language model missing"
 msgstr "нет языковой модели"
 
-#: echotype/ui/window.py:1024
+#: echotype/ui/window.py:1094
 msgid "From "
 msgstr "Из: "
 
-#: echotype/ui/window.py:1025
+#: echotype/ui/window.py:1095
 msgid " has no colour, so white"
 msgstr " — цвета нет, поэтому белый"
 
-#: echotype/ui/window.py:1036
+#: echotype/ui/window.py:1106
 msgid "Desktop has no accent colour; "
 msgstr "У рабочего стола нет акцентного цвета; "
 
-#: echotype/ui/window.py:833
+#: echotype/ui/window.py:903
 msgid "All songs %+.2f s"
 msgstr "Все песни %+.2f с"
 
-#: echotype/ui/window.py:845
+#: echotype/ui/window.py:915
 msgid "%s: %+.2f s"
 msgstr "%s: %+.2f с"
 
-#: echotype/ui/window.py:851
+#: echotype/ui/window.py:921
 msgid "Whole line (karaoke)"
 msgstr "Строка целиком (караоке)"
 
-#: echotype/ui/window.py:864
+#: echotype/ui/window.py:934
 msgid "song offset %+.1f s"
 msgstr "сдвиг песни %+.1f с"
 
-#: echotype/ui/window.py:865
+#: echotype/ui/window.py:935
 msgid "This song %+.1f s"
 msgstr "Эта песня %+.1f с"
 

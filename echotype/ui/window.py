@@ -160,10 +160,15 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.prealigner = prealign.Prealigner(
                 settings, self.aligner, lambda: self.song.key if self.song else None)
         self.watcher = None
+        self.no_bus = False
         if demo:
             self.load_demo()
         else:
-            self.watcher = PlayerWatcher(self.on_player, settings['pinned_player'])
+            try:
+                self.watcher = PlayerWatcher(self.on_player, settings['pinned_player'])
+            except GLib.Error as error:   # started outside a desktop session
+                log.warning('no D-Bus session bus, cannot follow players: %s', error.message)
+                self.no_bus = True
         self.area.connect('resize', lambda *_: self.check_collapsed())
         # Start the update loop (see schedule()); players only call update()
         # when they appear or change, and there may be none yet.
@@ -568,7 +573,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         """Explain what to do until the first song ever plays."""
         if self.song and not self.demo and not self.settings['welcomed']:
             self.settings.set('welcomed', True)
-        want = not self.demo and not self.song and not self.settings['welcomed']
+        want = not self.demo and not self.no_bus and not self.song and not self.settings['welcomed']
         if want and not self.welcome:
             self.welcome = self.build_welcome()
             self.overlay.add_overlay(self.welcome)
@@ -811,7 +816,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
             pass
         elif not song:
             if not self.welcome:
-                message = _('Play a song in any music player') if not self.player else _('Waiting for track info')
+                message = (_('No D-Bus session: music players cannot be followed') if self.no_bus else
+                           _('Play a song in any music player') if not self.player else _('Waiting for track info'))
                 render.draw_small(cr, width, height * .5, message, 15, color, .6)
         elif not song.text:
             render.draw_small(cr, width, height * .5, song.status, 15, color, .6)
