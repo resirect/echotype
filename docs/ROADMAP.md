@@ -67,7 +67,7 @@ Status of the 2.0 rebuild.
   the welcome text shows with no player open; no D-Bus session gives a message instead of no
   window; the speaker check at a track's start survives mpv announcing the track twice.
 
-## Done (2.3, not released yet)
+## Done (2.2.1)
 - Repair pass for weak lines also tries the shared model output first, and the exact run only
   for lines that fail there: on the test songs 88.2% of words within 0.2 s (was 86.7%), same time.
 
