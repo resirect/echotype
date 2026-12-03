@@ -1254,8 +1254,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def take_lyrics(self, song, text, source):
         """Lyrics the user gave for this song (file or clipboard): timed or
-        plain. False when the text has no lyric lines."""
-        if not lrc.parse_lrc(text) and not lrc.plain_lines(text):
+        plain. False when the text has no lyric lines (plain text needs two or
+        more, so a pasted link or word is not taken for lyrics)."""
+        if not lrc.parse_lrc(text) and len(lrc.plain_lines(text)) < 2:
             return False
         text = self.with_header(lrc.split_bilingual(text), source)
         if not self.demo:

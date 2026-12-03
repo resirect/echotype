@@ -68,3 +68,26 @@ def test_place_plain_follows_the_words():
             return logp, 0.0
     rows = worker.place_plain(['ab', 'ba'], np.zeros(frames * worker.HOP, np.float32), Fake())
     assert [(round(t, 2), b) for t, b, _w in rows] == [(1.0, 'ab'), (4.0, 'ba')]
+
+
+def test_one_pasted_line_is_not_lyrics():
+    """Ctrl+V with a link or a word in the clipboard keeps the song's lyrics."""
+    import pytest
+    pytest.importorskip('gi')
+    try:
+        from echotype.ui.window import CaptionWindow
+    except (ImportError, ValueError) as error:
+        pytest.skip('GTK 4 / libadwaita missing: %s' % error)
+    from types import SimpleNamespace
+    used = []
+    win = SimpleNamespace(demo=True, song=None, with_header=lambda text, source: text,
+                          aligner=SimpleNamespace(failed_marker=lambda key: SimpleNamespace(
+                              unlink=lambda missing_ok: None)),
+                          use_lyrics=lambda song, text, source: used.append(text))
+    song = SimpleNamespace(key='k', metadata={})
+    win.song = song
+    assert not CaptionWindow.take_lyrics(win, song, 'https://example.org/some-page', 'pasted lyrics')
+    assert not CaptionWindow.take_lyrics(win, song, '[ar:x]\n', 'pasted lyrics')
+    assert CaptionWindow.take_lyrics(win, song, 'first line\nsecond line\n', 'pasted lyrics')
+    assert CaptionWindow.take_lyrics(win, song, '[00:01.00]one timed line\n', 'pasted lyrics')
+    assert len(used) == 2
