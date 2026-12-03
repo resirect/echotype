@@ -45,6 +45,24 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.2.0" date="2026-12-03">
+      <description>
+        <p>New:</p>
+        <ul>
+          <li>Overlay for OBS: the words on a transparent page for a Browser source, for streams and videos</li>
+          <li>Word timing is about twice as fast, with the same accuracy</li>
+          <li>Much lighter on the processor while showing lyrics: the window is redrawn only when something changes</li>
+        </ul>
+        <p>Fixes:</p>
+        <ul>
+          <li>One failed song no longer stops the word timing queue or timing in advance</li>
+          <li>The speaker sync check now also runs at the start of each song in mpv</li>
+          <li>The welcome text shows even when no music player is open</li>
+          <li>Started outside a desktop session, EchoType now opens and explains why instead of staying invisible</li>
+          <li>Resetting all settings also turns off the overlay and stops following a pinned player</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.0" date="2026-12-02">
       <description>
         <p>New:</p>

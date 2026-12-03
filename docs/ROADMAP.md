@@ -51,7 +51,7 @@ Status of the 2.0 rebuild.
   shortcuts work on non-Latin keyboard layouts.
 - Local log, crash marker and "Copy debug info" (no song names).
 
-## Done (2.2, not released yet)
+## Done (2.2.0)
 - OBS overlay: a transparent browser-source page (127.0.0.1 only, Host-checked, no titles),
   drawn by a canvas port of the renderer from change-only Server-Sent Events plus a clock;
   options in the address; fed from timers, so a minimized window does not freeze it.
@@ -63,7 +63,9 @@ Status of the 2.0 rebuild.
   confirmed that way gets the old per-window run. On CPUs with performance and efficiency
   cores the worker uses only the performance cores, which is faster for the model and Demucs.
 - Fixes: a failed result no longer stalls the alignment queue; one bad file no longer stops
-  background timing; "Reset all settings" also stops the overlay and un-pins the player.
+  background timing; "Reset all settings" also stops the overlay and un-pins the player;
+  the welcome text shows with no player open; no D-Bus session gives a message instead of no
+  window; the speaker check at a track's start survives mpv announcing the track twice.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
