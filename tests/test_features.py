@@ -290,7 +290,7 @@ class _FakeAligner:
     def supported(self, text):
         return True
 
-    def align(self, audio, offset, words):
+    def align(self, source, start, end, words, exact=False):
         where = {w: (k, t) for k, line in enumerate(self.truth) for t, w in line}
         whole = sum(all(w in words for _, w in line) for line in self.truth)
         out = []

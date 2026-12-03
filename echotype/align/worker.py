@@ -22,6 +22,11 @@ Method (lessons from hand-tuned EchoType 1.x songs):
 * Rejected and barely accepted lines get a second pass inside a block of up
   to five lines (repair_weak): the neighbours pin the line's edges where one
   context word cannot (sparse, echoing or repeated passages).
+* Speed: the model's output is computed once per CHUNK seconds and shared by
+  every line window; a line it cannot confirm gets the exact run on its own
+  window (the model normalises over its input, so the two differ slightly).
+  On the test songs this kept the accuracy and halved the time, together
+  with using only performance cores on hybrid CPUs (default_threads).
 * Forced aligners always return *some* timing: every line gets a confidence
   score, and low-confidence lines keep their original line timestamp and are
   listed in [x-echotype-flagged:] so the user can tap-fix them.
@@ -52,6 +57,9 @@ MAX_WINDOW = 24.0
 REPAIR_BELOW = .15  # lines scoring under accept + this get a second, block pass
 BLOCK_REACH, BLOCK_GAP = 2, 10.0  # block = up to 2 lines each side, no gap >= 10 s
 GROUP_SPAN = 40.0  # overlapping blocks merge into one alignment up to this long
+HOP = 320             # samples per emission frame (20 ms) in every supported model
+CHUNK = 20.0          # seconds of emissions computed at once, then shared by every window
+CONTEXT = 2.0         # extra audio on each side of a chunk, so its edge frames hear their neighbours
 
 
 def emit(stage, progress=None, **extra):
@@ -94,6 +102,55 @@ def decode(audio, rate, channels):
     if source_rate != rate:
         wave = torchaudio.functional.resample(wave, source_rate, rate)
     return wave.numpy()
+
+
+def _cpu_list(text):
+    """'0-3,8' -> {0, 1, 2, 3, 8}"""
+    cpus = set()
+    for part in text.strip().split(','):
+        if part:
+            low, _, high = part.partition('-')
+            cpus.update(range(int(low), int(high or low) + 1))
+    return cpus
+
+
+def performance_cpus(sysfs='/sys/devices'):
+    """The fast CPUs of a CPU with two kinds of cores (Intel performance and
+    efficiency cores, ARM big.LITTLE), or None when all cores are alike."""
+    try:
+        return _cpu_list(Path(sysfs, 'cpu_core', 'cpus').read_text()) or None   # Intel hybrid
+    except (OSError, ValueError):
+        pass
+    capacity = {}
+    for path in Path(sysfs, 'system', 'cpu').glob('cpu[0-9]*/cpu_capacity'):
+        try:
+            capacity[int(path.parent.name[3:])] = int(path.read_text())
+        except (OSError, ValueError):
+            continue
+    if len(set(capacity.values())) < 2:
+        return None
+    best = max(capacity.values())
+    return {cpu for cpu, value in capacity.items() if value == best}
+
+
+def default_threads(sysfs='/sys/devices', allowed=None):
+    """Torch threads for this computer. On CPUs with performance and
+    efficiency cores, one per physical performance core: every thread waits
+    for the slowest at each step, so adding the efficiency cores made the
+    aligner model about half as fast and Demucs a third slower (measured).
+    Elsewhere all cores but one, as the worker runs at low priority."""
+    if allowed is None:
+        allowed = os.sched_getaffinity(0) if hasattr(os, 'sched_getaffinity') else set(range(os.cpu_count() or 4))
+    fast = (performance_cpus(sysfs) or set()) & set(allowed)
+    if fast and len(fast) < len(allowed):
+        cores = set()
+        for cpu in fast:   # hyper-threads of one core count once
+            try:
+                cores.add(Path(sysfs, 'system', 'cpu', 'cpu%d' % cpu, 'topology', 'core_id').read_text().strip())
+            except OSError:
+                cores.add(cpu)
+        return max(2, len(cores))
+    return max(2, len(allowed) - 1)
 
 
 def pick_device(wanted='auto', minimum_gb=3.0):
@@ -181,6 +238,7 @@ class Aligner:
             self.accept = ACCEPT
         self.device = device
         self.model.to(device)
+        self.chunks = {}  # (id(source), chunk) -> log-probabilities, see window()
         self.index = {c: i for i, c in enumerate(self.labels) if c}
         self.sep = self.index.get('|')
         self.skip = {'|', '-', "'"} if not self.upper else {'|', '-'}
@@ -227,8 +285,40 @@ class Aligner:
                 out, _ = self.model(wave)
             return torch.log_softmax(out[0], dim=-1).cpu().numpy()
 
-    def align(self, audio, offset, words):
-        """words: list of strings. Returns [(start, end, score) or None] in seconds."""
+    def window(self, source, start, end):
+        """Log-probabilities for frames start..end (seconds) of a whole-song
+        signal, and the time of their first frame. Lines are aligned in
+        overlapping windows, often twice (vocals, mix) and again when repaired;
+        computing the model once per CHUNK and slicing it is several times
+        faster than running it on every window."""
+        import numpy as np
+        per = int(CHUNK * RATE / HOP)                     # frames per chunk
+        first = max(0, int(np.ceil(start * RATE / HOP)))
+        last = min(int(end * RATE / HOP), (len(source) - 400) // HOP + 1)
+        if last <= first:
+            return np.zeros((0, len(self.labels)), np.float32), first * HOP / RATE
+        parts = []
+        for chunk in range(first // per, (last - 1) // per + 1):
+            key = (id(source), chunk)
+            if key not in self.chunks:
+                pad = int(CONTEXT * RATE / HOP)
+                lo = max(0, chunk * per - pad)
+                audio = source[lo * HOP:(chunk + 1) * per * HOP + pad * HOP + 400 - HOP]
+                logp = self.emissions(np.ascontiguousarray(audio))
+                self.chunks[key] = logp[chunk * per - lo:chunk * per - lo + per]
+            parts.append(self.chunks[key])
+        frames = np.concatenate(parts)[first - (first // per) * per:]
+        return frames[:last - first], first * HOP / RATE
+
+    def align(self, source, start, end, words, exact=False):
+        """Align ``words`` (strings) inside start..end seconds of ``source``
+        (a whole-song signal). Returns [(start, end, score) or None] in seconds.
+
+        By default the model's output is shared between windows (see
+        window()). ``exact`` runs the model on just this window instead: the
+        model normalises over its whole input, so a window cut around one
+        line hears it a little differently, and some lines are only found
+        that way. Slower, so it is the second try."""
         tokens, owner = [], []
         for index, word in enumerate(words):
             chars = self.chars(word)
@@ -238,11 +328,20 @@ class Aligner:
             for c in chars:
                 tokens.append(self.index[c])
                 owner.append(index)
-        if not tokens or len(audio) < RATE * .2:
+        if not tokens or end - start < .2:
             return [None] * len(words)
-        logp = self.emissions(audio)
+        if exact:
+            audio = source[int(start * RATE):int(end * RATE)]
+            if len(audio) < RATE * .2:
+                return [None] * len(words)
+            logp, offset = self.emissions(audio), start
+            seconds = len(audio) / RATE / logp.shape[0]
+        else:
+            logp, offset = self.window(source, start, end)
+            if len(logp) < 10:
+                return [None] * len(words)
+            seconds = HOP / RATE
         spans = forced_align(logp, tokens, self.blank)
-        seconds = len(audio) / RATE / logp.shape[0]
         result = []
         for index in range(len(words)):
             mine = [s for s, o in zip(spans, owner) if o == index]
@@ -341,12 +440,11 @@ def align_lines(rows, vocals, mix, aligner, only=None, flagged=()):
                     and abs(next_start - following) < 1e-3 and next_start < win_end else [])
         floor = previous[0] + .02 if previous else 0.0
 
-        def attempt(w_start, ctx):
+        def attempt(w_start, ctx, exact):
             best = None
             for source in (vocals, mix):
-                audio = source[int(w_start * RATE):int(win_end * RATE)]
                 try:
-                    spans = aligner.align(audio, w_start, ctx + words + trailing)
+                    spans = aligner.align(source, w_start, win_end, ctx + words + trailing, exact)
                 except ValueError:
                     continue
                 spans = spans[len(ctx):len(ctx) + len(words)]
@@ -367,20 +465,30 @@ def align_lines(rows, vocals, mix, aligner, only=None, flagged=()):
             # first word stranded far before the rest of the phrase
             return len(known) > 1 and known[1][0] - known[0][1] > .6 and known[0][0] < start - .2
 
-        best = attempt(win_start, context)
-        if best and suspicious_start(best[1]) and not tapped:
-            second = next((x for x in best[1][1:] if x), None)
-            if second:
-                retry_start = max(floor, second[0] - .9, 0.0)
-                retry = attempt(retry_start, [])
-                if retry:
-                    best = retry
-        accepted = False
+        def decide(exact):
+            best = attempt(win_start, context, exact)
+            if best and suspicious_start(best[1]) and not tapped:
+                second = next((x for x in best[1][1:] if x), None)
+                if second:
+                    retry_start = max(floor, second[0] - .9, 0.0)
+                    retry = attempt(retry_start, [], exact)
+                    if retry:
+                        best = retry
+            if not best:
+                return None, False
+            first = next(x for x in best[1] if x)
+            return best, (best[0] >= aligner.accept and start - trust_early <= first[0] <= start + trust_late
+                          and first[0] >= floor)
+
+        # Fast shared model output first; a line it cannot confirm gets the
+        # exact per-window run. (Either way, more lines were accepted than
+        # with the exact run alone, and as precisely, on the test songs.)
+        best, accepted = decide(exact=False)
+        if not accepted:
+            best, accepted = decide(exact=True)
         if best:
             score, spans = best
             first = next(x for x in spans if x)
-            accepted = (score >= aligner.accept and start - trust_early <= first[0] <= start + trust_late
-                        and first[0] >= floor)
         if not accepted:
             # A tapped line keeps the user's stamps (its words moved with it).
             output.append((start, body, existing if tapped else [], None))
@@ -461,7 +569,7 @@ def repair_weak(lines, rows, output, report, weak, vocals, mix, aligner, total):
         best = {}
         for source in (vocals, mix):
             try:
-                spans = aligner.align(source[int(w_start * RATE):int(w_end * RATE)], w_start, words)
+                spans = aligner.align(source, w_start, w_end, words, exact=True)
             except ValueError:
                 continue
             per_line = {k: [x for x, o in zip(spans, owner) if o == k] for k in range(a, b + 1)}
@@ -642,9 +750,9 @@ def main():
     parser.add_argument('--only', help='comma-separated body-line indices to re-align')
     parser.add_argument('--transcribe', action='store_true')
     parser.add_argument('--whisper', default='small')
-    # All but one core: the worker runs at low priority (nice 10), so the desktop
-    # stays responsive while separation gets ~16% faster than with half the cores.
-    parser.add_argument('--threads', type=int, default=max(2, (os.cpu_count() or 4) - 1))
+    # See default_threads(); the worker runs at low priority (nice 10), so the
+    # desktop stays responsive.
+    parser.add_argument('--threads', type=int, default=default_threads())
     args = parser.parse_args()
     import torch
     torch.set_num_threads(args.threads)

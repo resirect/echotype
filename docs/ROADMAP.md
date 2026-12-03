@@ -54,7 +54,16 @@ Status of the 2.0 rebuild.
 ## Done (2.2, not released yet)
 - OBS overlay: a transparent browser-source page (127.0.0.1 only, Host-checked, no titles),
   drawn by a canvas port of the renderer from change-only Server-Sent Events plus a clock;
-  options in the address; runs on its own timer so a minimized window does not freeze it.
+  options in the address; fed from timers, so a minimized window does not freeze it.
+- Lighter window: redraws only when the picture changes (next caption, line, break or
+  second), plus a frame tick only while a caption fades in or a karaoke line is swept;
+  the karaoke text size is remembered per line instead of laid out every frame.
+- Faster alignment, same accuracy on the test songs (about twice as fast): the model's
+  output is computed once per 20 s and shared by every line window; a line that cannot be
+  confirmed that way gets the old per-window run. On CPUs with performance and efficiency
+  cores the worker uses only the performance cores, which is faster for the model and Demucs.
+- Fixes: a failed result no longer stalls the alignment queue; one bad file no longer stops
+  background timing; "Reset all settings" also stops the overlay and un-pins the player.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
