@@ -139,7 +139,7 @@ class Prealigner:
         def work():
             try:
                 found = prepare(path, community)
-            except OSError:
+            except Exception:  # noqa: BLE001 - an odd file must not stop the whole round
                 found = None
             GLib.idle_add(self.submit, path, found)
         threading.Thread(target=work, daemon=True).start()

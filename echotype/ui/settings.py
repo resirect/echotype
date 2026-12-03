@@ -571,5 +571,11 @@ class SettingsPanel(Adw.Bin):
 
     def reset(self, *args):
         self.s.reset()
+        # Settings that drive something running, not just the drawing.
+        if self.main.overlay_server:
+            self.main.set_overlay(False)
+        if self.main.watcher:
+            self.main.watcher.pin(self.s['pinned_player'])
+        self.main.refresh_color()
         self.main.rebuild()
         self.main.close_settings()

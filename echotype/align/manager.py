@@ -224,8 +224,27 @@ class AlignManager:
         out = current['tmp'] / 'out.json'
         job = current['job']
         self.current = None
-        if code == 0 and out.is_file():
-            result = json.loads(out.read_text(encoding='utf-8'))
+        try:
+            self._finished(job, current, code, out)
+        finally:
+            # Whatever happened above (a full disk, a broken result), the
+            # queue must go on: one bad song must not stop all later ones.
+            shutil.rmtree(current['tmp'], ignore_errors=True)
+            for path in job.get('cleanup') or ():
+                Path(path).unlink(missing_ok=True)
+            if job.get('cleanup') and code == 0:
+                shutil.rmtree(current['work'], ignore_errors=True)  # derived from a system recording
+            self._next()
+        return False
+
+    def _finished(self, job, current, code, out):
+        result = None
+        if code == 0:
+            try:
+                result = json.loads(out.read_text(encoding='utf-8'))
+            except (OSError, ValueError):
+                current['last'] = 'no result'
+        if result is not None:
             self.on_event('done', {**job, **result})
         elif code < 0:
             pass  # cancelled
@@ -237,13 +256,6 @@ class AlignManager:
             marker.parent.mkdir(parents=True, exist_ok=True)
             marker.write_text(current['last'])
             self.on_event('failed', {**job, 'error': current['last']})
-        shutil.rmtree(current['tmp'], ignore_errors=True)
-        for path in job.get('cleanup') or ():
-            Path(path).unlink(missing_ok=True)
-        if job.get('cleanup') and code == 0:
-            shutil.rmtree(current['work'], ignore_errors=True)  # derived from a system recording
-        self._next()
-        return False
 
     def cancel_all(self):
         self.queue.clear()
