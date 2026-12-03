@@ -79,10 +79,11 @@ Status of the 2.0 rebuild.
    Flathub is not an option: its policy forbids AI-generated manifests and submissions.
    The app is distributed from its own signed Flatpak repository on GitHub Pages,
    rebuilt by `.github/workflows/flatpak-repo.yml` on every `v*` tag.
-2. Still untested inside the Flatpak sandbox: installing the 1.5 GB alignment pack and the
-   sync check.
+2. Still untested inside the Flatpak sandbox: installing the 1.5 GB alignment pack from
+   scratch, and graphics card support. Tested there (2.2.0): word timing with an installed
+   pack (same word times as outside), the sync check, the OBS overlay, and export through
+   the file chooser portal (new file, overwrite, and next to a song in a read-only folder).
 3. Measure the Italian aligner (no public word-timed set found yet).
-4. The Flatpak's graphics card support and lyric export are untested inside the sandbox.
 
 ## Alignment evaluation
 `scratch` method: take a hand-timed ELRC, keep only jittered (±0.5 s) line stamps, align, compare
