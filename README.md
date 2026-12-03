@@ -270,6 +270,7 @@ To turn it on, Discord needs an application to name the activity:
 4. In EchoType: **Tab → Lyrics → Discord status**, paste the ID and turn on
    **Show in Discord status**.
 
+The status disappears while the song is paused and when EchoType closes.
 Discord accepts a new status every few seconds, so the line shown can lag
 behind the song a little.
 
