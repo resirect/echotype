@@ -29,6 +29,8 @@ const number = (name, low, high) => {
 const flag = name => params.has(name) ? !['0', 'false', 'no', 'off'].includes(params.get(name)) : null;
 const VERTICAL = {top: .22, center: .5, centre: .5, bottom: .78};
 const MAX_WORD = 1.2;     // seconds: a long gap after a word does not slow its sweep
+const DIM = .45;          // words not sung yet; brighter than in the window, the video behind may be light
+const AWAY = 1e5;        // device pixels: text drawn this far off-canvas leaves only its shadow
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
@@ -142,7 +144,7 @@ function sweep(words, at, end) {
 
 // Karaoke: the whole line, wrapped and centred; sung words bright, the
 // current one swept left to right, the rest dim. Returns the bottom.
-function drawLine(line, style, scale, alpha, vertical, offsetY, withShadow, dim = .32, maxRows = 3) {
+function drawLine(line, style, scale, alpha, vertical, offsetY, withShadow, dim = DIM, maxRows = 3) {
   const words = line.words;
   if (!words.length) return H * vertical;
   const m = metrics(style);
@@ -186,8 +188,19 @@ function drawLine(line, style, scale, alpha, vertical, offsetY, withShadow, dim 
     ctx.fillStyle = fill;
     words.forEach((w, i) => ctx.fillText(w[1], place[i][0], m.ascent + place[i][1] * pitch));
   };
+  if (withShadow) {
+    // A full-strength shadow under every word: a canvas shadow fades with the
+    // text, and dim words would lose theirs. Draw the text off-canvas so only
+    // the shadow (offsets are not scaled) lands under the words.
+    ctx.save();
+    shadow(true, H * size);
+    ctx.shadowOffsetX = AWAY;
+    ctx.translate(-AWAY, top);
+    ctx.scale(sx, sy);
+    paint('#000');
+    ctx.restore();
+  }
   ctx.save();
-  shadow(withShadow, H * size);
   ctx.translate(0, top);
   ctx.scale(sx, sy);
   paint(rgba(style.color, alpha * dim));
@@ -200,7 +213,6 @@ function drawLine(line, style, scale, alpha, vertical, offsetY, withShadow, dim 
     if (r > 0) ctx.rect(-1e5, -1e4, 2e5, rowTop + 1e4);
     ctx.rect(-1e5, rowTop, 1e5 + boundary, rowBottom - rowTop);
     ctx.clip();
-    shadow(false, 0);
     paint(rgba(style.color, alpha));
   }
   ctx.restore();
