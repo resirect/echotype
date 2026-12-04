@@ -62,12 +62,17 @@ class App(Adw.Application):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='echotype', description=__doc__)
     parser.add_argument('--version', action='version', version='EchoType ' + __version__)
+    parser.add_argument('-t', '--terminal', action='store_true',
+                        help='show the lyrics in this terminal instead of a window')
     parser.add_argument('--demo', action='store_true', help='preview captions without a player')
     parser.add_argument('--widget', action=argparse.BooleanOptionalAction, default=None,
                         help='start as a desktop widget (default: as last left)')
     parser.add_argument('--align-python', metavar='PATH',
                         help='use an existing Python with torch, torchaudio and demucs for alignment')
     args = parser.parse_args(argv)
+    if args.terminal:
+        from . import tui
+        return tui.main()
     if args.align_python:
         settings = Settings()
         settings.set('align_python', str(Path(args.align_python).expanduser()))

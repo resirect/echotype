@@ -205,6 +205,19 @@ library; other installs need the `gtk4-layer-shell` package. Some desktops hide
 layer-shell from sandboxed apps; if the Flatpak says widget mode is not
 available, use the install script instead.
 
+## In the terminal
+
+`echotype --terminal` shows the lyrics right in the terminal window instead
+of opening one, like cava: the line being sung with its words lighting up,
+the lines around it, and the song's progress. `Space` pauses, `←` `→` seek,
+`N` and `P` skip tracks, `Q` or `Ctrl`+`C` quits. With the Flatpak, run
+`flatpak run io.github.resirect.EchoType --terminal`.
+
+It uses the same settings and lyrics as the window, so songs the window has
+timed word by word are timed in the terminal too. It does not time lyrics
+itself; lyrics without timing say to open the window for that. It needs no
+display, so it also works over SSH.
+
 ## OBS overlay
 
 For streams and recordings, EchoType can serve the words as a web page with

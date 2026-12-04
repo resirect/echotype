@@ -1274,3 +1274,19 @@ msgstr "Статистика прослушивания (I)"
 
 msgid "Lyrics without timing · install word timing (Tab → Timing) to follow them"
 msgstr "Текст без тайминга · установите тайминг слов (Tab → Тайминг), чтобы следить за ним"
+
+# Terminal mode (echotype --terminal)
+msgid "Nothing is playing"
+msgstr "Ничего не играет"
+
+msgid "No lyrics found"
+msgstr "Текст не найден"
+
+msgid "Lyrics without timing · open the EchoType window to time them"
+msgstr "Текст без тайминга · откройте окно EchoType, чтобы расставить его"
+
+msgid "space pause · ←/→ seek · n/p next/previous · q quit"
+msgstr "пробел пауза · ←/→ перемотка · n/p следующая/предыдущая · q выход"
+
+msgid "paused"
+msgstr "пауза"
