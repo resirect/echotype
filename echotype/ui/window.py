@@ -276,8 +276,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def _start_sync(self, token, player, song, event, again, retries):
         if token is not self.sync_token or self.player is not player or not self.same_audio(song) \
-                or not player.playing:
-            return False
+                or not player.playing or player.has_clock:
+            return False  # (a player with its own clock needs no check)
 
         def work():
             try:
@@ -291,6 +291,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         return False
 
     def _sync_done(self, token, player, song, event, again, retries, correction):
+        if player.has_clock:
+            return False
         if token is not self.sync_token or not self.same_audio(song):
             return False
         if correction is None and retries and self.player is player and player.sync_event is None:
@@ -1514,9 +1516,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
              if self.watcher else '-'),
         ]
         if player:
-            rows.append(('Following', '%s, %s, rate %.2f, position %s%s%s, sync correction %+.2f s' % (
+            rows.append(('Following', '%s, %s, rate %.2f, position %s%s%s%s, sync correction %+.2f s' % (
                 player.identity, player.status, player.rate or 1.0, render.fmt(player.position()),
                 ', steps' if player.coarse else '', ', own clock' if player.clock_only else '',
+                ', PlayerClock1' if player.clock else (' (offers PlayerClock1)' if player.has_clock else ''),
                 player.correction)))
         rows += [
             ('Offsets', 'all songs %+.2f s, this player %+.2f s, this song %+.2f s' % (

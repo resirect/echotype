@@ -94,10 +94,16 @@ The player still implements MPRIS fully: media keys, desktop controls,
   the position from the clock and stops polling `Position` for that player.
 - The sound-based sync check is skipped for it; the player's own delay is
   already in the clock. User offsets (per song, per player, global) still apply.
-- A clock whose `generation` or `track_id` does not match the current track
-  is ignored.
-- If the interface goes away or stops answering, EchoType falls back to plain
-  MPRIS.
+- A clock whose `track_id` is not the track MPRIS announced is held until
+  that track's `Metadata` arrives, then used.
+- A new `generation`, or a clock more than 0.25 s from where the previous one
+  led, is taken as a seek; a heartbeat that merely agrees changes nothing.
+- MPRIS `Seeked` does not move the position of a clock player; its next clock
+  does.
+- If the player loses the interface, or sends no clock for 12 s while MPRIS
+  says it is playing, EchoType falls back to plain MPRIS (polling `Position`).
+  A `PlaybackStatus` change restarts that wait, so a resume is not mistaken
+  for silence.
 
 ## Rules for changes
 

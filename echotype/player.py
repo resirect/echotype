@@ -20,6 +20,10 @@ POLL_MS = 1000
 FAST_POLL_MS = 250      # for players whose Position moves in steps
 STALE_WINDOW = 2.5      # seconds a lower Position must persist before the clock goes back
 STALE_MAX = 2.5         # further behind than this is a jump, taken at once
+# A player's own clock (docs/PLAYER_CLOCK.md): exact audible position, no polling.
+CLOCK_IFACE = 'io.github.resirect.PlayerClock1'
+CLOCK_QUIET = 12.0      # seconds without a clock while playing (heartbeat is 5 s): back to polling
+CLOCK_JUMP = .25        # a clock this far from where the previous one led counts as a seek
 # Proxies that mirror another player; following them would duplicate it.
 IGNORED = {PREFIX + 'playerctld'}
 # Animated-wallpaper programs that embed mpv/gstreamer and so show up as an
@@ -87,6 +91,14 @@ class Player:
         self.correction = 0.0
         self.learned = {}
         self.sync_event = 'start'  # check once when first seen playing
+        # PlayerClock1: (position s, monotonic s, rate, playing) of the last
+        # clock that matched the current track, or None (plain MPRIS).
+        self.has_clock = False
+        self.clock = None
+        self.clock_generation = None
+        self.clock_received = 0.0
+        self.clock_track = None
+        self.pending_clock = None   # a clock that came before its track's Metadata
 
     @property
     def playing(self):
@@ -100,6 +112,9 @@ class Player:
 
     def raw_position(self):
         """Position as the player reports it (interpolated)."""
+        if self.clock:
+            position, at, rate, playing = self.clock
+            return max(0.0, position + (time.monotonic() - at) * rate) if playing else position
         if not self.playing:
             return self.anchor_pos
         return self.anchor_pos + (time.monotonic() - self.anchor_t) * (self.rate or 1.0)
@@ -109,8 +124,9 @@ class Player:
         return max(0.0, self.raw_position() - self.correction)
 
     def sync_reset(self, event):
-        self.sync_event = event
-        self.correction = self.learned.get(event, 0.0)
+        # A player with its own clock already takes its output delay off.
+        self.sync_event = None if self.clock else event
+        self.correction = 0.0 if self.clock else self.learned.get(event, 0.0)
 
     def set_anchor(self, seconds, at=None):
         self.anchor_pos = max(0.0, seconds)
@@ -165,6 +181,8 @@ class PlayerWatcher:
                                   self._properties_changed)
         self.bus.signal_subscribe(None, IFACE, 'Seeked', PATH, None, Gio.DBusSignalFlags.NONE,
                                   self._seeked)
+        self.bus.signal_subscribe(None, CLOCK_IFACE, 'ClockChanged', PATH, None, Gio.DBusSignalFlags.NONE,
+                                  self._clock_changed)
         self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
                       'ListNames', None, GLib.VariantType('(as)'), Gio.DBusCallFlags.NONE, 2000,
                       None, self._listed)
@@ -213,6 +231,9 @@ class PlayerWatcher:
                       GLib.Variant('(ss)', ('org.mpris.MediaPlayer2', 'Identity')),
                       GLib.VariantType('(v)'), Gio.DBusCallFlags.NONE, 2000, None,
                       self._got_identity, player)
+        self.bus.call(name, PATH, 'org.freedesktop.DBus.Properties', 'Get',
+                      GLib.Variant('(ss)', (CLOCK_IFACE, 'Version')), GLib.VariantType('(v)'),
+                      Gio.DBusCallFlags.NONE, 2000, None, self._got_clock_version, player)
 
     def _check_wallpaper(self, player):
         self.bus.call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
@@ -266,14 +287,22 @@ class PlayerWatcher:
                 changed.add('track')
                 player.clock_only, player.zero_polls = False, 0
                 player.last_sample = None
+                if player.clock and not self._clock_fits(player, player.clock_track):
+                    player.clock = None  # until the new track's clock arrives
                 player.sync_reset('track')
                 if 'Position' not in props:
                     player.set_anchor(0.0)
+                if player.pending_clock and self._clock_fits(player, player.pending_clock.get('track_id')):
+                    pending, player.pending_clock = player.pending_clock, None
+                    self._use_clock(player, pending, notify=False)
         if 'PlaybackStatus' in props:
             status = str(props['PlaybackStatus'])
             if status != player.status:
                 player.set_anchor(player.raw_position())
                 player.status = status
+                # A clock player sends no heartbeat while paused; give the
+                # fresh clock time to arrive before calling it silent.
+                player.clock_received = time.monotonic()
                 if status == 'Playing':
                     player.became_playing = time.monotonic()
                     if 'track' not in changed:
@@ -295,7 +324,8 @@ class PlayerWatcher:
                 if kind in changed:
                     if kind == 'track':
                         self.revision += 1
-                        self._request_position(player)
+                        if not player.has_clock:
+                            self._request_position(player)
                     self.on_change(kind)
 
     def _properties_changed(self, bus, sender, path, iface, signal, params):
@@ -308,6 +338,8 @@ class PlayerWatcher:
         player = self._by_owner(sender)
         if not player:
             return
+        if player.has_clock:
+            return  # the clock follows once the new position is audible
         player.set_anchor(params.unpack()[0] / 1e6)
         player.clock_only = False
         player.sync_reset('seek')
@@ -341,6 +373,11 @@ class PlayerWatcher:
         # in steps, so a fresh step is seen soon after it lands.
         self.ticks += 1
         player = self.active
+        if player and player.has_clock:
+            if player.playing and time.monotonic() - player.clock_received > CLOCK_QUIET:
+                log.info('%s stopped sending its clock; polling its position again', player.identity)
+                self._drop_clock(player)
+            return True
         if player and player.playing and (player.coarse or self.ticks % (POLL_MS // FAST_POLL_MS) == 0):
             self._request_position(player)
         return True
@@ -358,6 +395,8 @@ class PlayerWatcher:
         try:
             micros = bus.call_finish(result).unpack()[0]
         except GLib.Error:
+            return
+        if player.has_clock:
             return
         if revision != self.revision and player is self.active:
             return  # a seek or track change happened meanwhile; this sample is stale
@@ -379,6 +418,84 @@ class PlayerWatcher:
             player.take_sample(seconds, (sent + received) / 2)
         elif abs(player.anchor_pos - seconds) > .04:
             player.set_anchor(seconds, received)
+
+    # --- the player's own clock (PlayerClock1) ---------------------------------
+    def _got_clock_version(self, bus, result, player):
+        try:
+            version = int(bus.call_finish(result).unpack()[0])
+        except (GLib.Error, TypeError, ValueError):
+            return  # plain MPRIS player
+        if version >= 1 and self.players.get(player.name) is player:
+            player.has_clock = True
+            player.clock_received = time.monotonic()
+            log.info('%s offers its own clock (PlayerClock1 v%d)', player.identity, version)
+            self.bus.call(player.name, PATH, CLOCK_IFACE, 'GetClock', None, GLib.VariantType('(a{sv})'),
+                          Gio.DBusCallFlags.NONE, 2000, None, self._got_clock, player)
+
+    def _got_clock(self, bus, result, player):
+        try:
+            clock = bus.call_finish(result).unpack()[0]
+        except GLib.Error:
+            return
+        if self.players.get(player.name) is player:
+            self._use_clock(player, clock)
+
+    def _clock_changed(self, bus, sender, path, iface, signal, params):
+        player = self._by_owner(sender)
+        if player:
+            player.has_clock = True
+            self._use_clock(player, params.unpack()[0])
+
+    @staticmethod
+    def _clock_fits(player, track_id):
+        """The clock is about the track MPRIS last announced."""
+        ours = player.metadata.get('mpris:trackid')
+        return not ours or not track_id or str(track_id) == str(ours)
+
+    def _use_clock(self, player, clock, notify=True):
+        try:
+            position = int(clock['position']) / 1e6
+            at = int(clock['time']) / 1e6
+            rate = float(clock.get('rate', 1.0)) or 1.0
+            playing = bool(clock['playing'])
+            generation = int(clock.get('generation', 0))
+        except (KeyError, TypeError, ValueError):
+            return
+        track_id = clock.get('track_id')
+        if not self._clock_fits(player, track_id):
+            player.pending_clock = clock  # Metadata for this track is on its way
+            return
+        player.pending_clock = None
+        expected = player.raw_position() if player.clock else None
+        restarted = player.clock_generation is not None and generation != player.clock_generation
+        first = player.clock is None
+        player.clock = (position, at, rate, playing)
+        player.clock_track = track_id
+        player.clock_generation = generation
+        player.clock_received = time.monotonic()
+        player.rate = rate
+        player.clock_only, player.coarse = False, False
+        player.correction, player.sync_event = 0.0, None
+        if first:
+            log.info('%s: following its own clock', player.identity)
+        # Keep the plain anchor in step, for a fallback to polling.
+        player.anchor_pos, player.anchor_t = position, at
+        if not notify or player is not self.active:
+            return
+        now = position + (time.monotonic() - at) * rate if playing else position
+        jumped = expected is not None and abs(now - expected) > CLOCK_JUMP
+        if (restarted and not first) or jumped:
+            # A seek finished, or the same track started again.
+            self.revision += 1
+            self.on_change('seek')
+
+    def _drop_clock(self, player):
+        if player.clock:
+            player.anchor_pos, player.anchor_t = player.raw_position(), time.monotonic()
+        player.has_clock = False
+        player.clock = None
+        player.clock_generation = None
+        self._request_position(player)
 
     # --- control -------------------------------------------------------------
     def _call(self, method, params=None):

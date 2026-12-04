@@ -89,6 +89,12 @@ Status of the 2.0 rebuild.
 
 ## Done (next release)
 
+- Players that offer their own clock (`io.github.resirect.PlayerClock1`,
+  docs/PLAYER_CLOCK.md) are followed by it: the audible position straight
+  from the player, no `Position` polling and no sync check, with a fallback
+  to plain MPRIS when the clock goes quiet. Tested together with a player
+  that implements it, against the recorded sound: captions switch within a
+  frame of it, also right after seeks.
 - Settings redesign: `Tab` opens a quick panel that is built once and kept,
   so it opens at once: a card for the current song (cover, status, its
   actions as icon buttons), the two caption styles as tiles previewed in the

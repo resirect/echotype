@@ -331,6 +331,8 @@ same amount (Bluetooth headphones often cause this), press `{` or `}`, or set
 Some players also report the wrong position. EchoType catches this by
 briefly listening to your speakers after you press play or skip, and
 corrects itself. You'll see a note like "synced to speakers" at the bottom.
+Players that offer their own clock ([PlayerClock1](docs/PLAYER_CLOCK.md))
+need no check: EchoType takes the exact position from them.
 This needs the song's file on your computer, so it can't check streamed
 songs. If a streamed song's words are early or late, press `(` or `)` for the
 player, or `[` or `]` for that song.
@@ -491,6 +493,11 @@ each play, seek or track change, cross-correlates it with the decoded file
 and corrects its clock. It needs `pulsesrc` or `parec`, and decodes with
 ffmpeg or GStreamer. Turn it off under **All settings → Sync → Check sync with the
 speakers**.
+
+A player that offers `io.github.resirect.PlayerClock1` (see
+[docs/PLAYER_CLOCK.md](docs/PLAYER_CLOCK.md)) is followed by its clock
+instead: no `Position` polling and no sync check for it. The offsets still
+apply, and without the interface EchoType uses plain MPRIS as before.
 
 ### Other details
 
