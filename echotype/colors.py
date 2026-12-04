@@ -96,9 +96,10 @@ def image_color(path, style='balanced'):
 
 # --- album art ----------------------------------------------------------------
 
-def album_art(metadata, cache):
+def album_art(metadata, cache, download=True):
     """Local path of the track's cover (``mpris:artUrl``), downloading
-    http(s) covers into ``cache``. Returns None when there is none."""
+    http(s) covers into ``cache`` (only already downloaded ones if not
+    ``download``). Returns None when there is none."""
     url = (metadata or {}).get('mpris:artUrl') or ''
     if url.startswith('file:'):
         path = Path(urllib.parse.unquote(urllib.parse.urlparse(url).path))
@@ -108,6 +109,8 @@ def album_art(metadata, cache):
         target = cache / (hashlib.sha1(url.encode()).hexdigest()[:20] + '.img')
         if target.is_file():
             return target
+        if not download:
+            return None
         cache.mkdir(parents=True, exist_ok=True)
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'EchoType'}),

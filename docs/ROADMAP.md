@@ -89,9 +89,12 @@ Status of the 2.0 rebuild.
 
 ## Done (next release)
 
-- Settings redesign: `Tab` opens a quick panel (caption style, size, colour,
-  sync, the current song's actions) that is built once and kept, so it opens
-  at once. **All settings** opens a separate window with pages (Look, Window,
+- Settings redesign: `Tab` opens a quick panel that is built once and kept,
+  so it opens at once: a card for the current song (cover, status, its
+  actions as icon buttons), the two caption styles as tiles previewed in the
+  caption colour, colour swatches plus Cover / Wallpaper / Accent, size and
+  background sliders, and the sync offsets. Web covers are fetched only when
+  they already colour the captions. **All settings** opens a separate window with pages (Look, Window,
   Sync, Word timing, Lyrics, Sharing, General), a search that jumps to the
   row, rarely used options folded under Advanced, and a confirmation before
   Reset. Open settings follow changes made with keys.

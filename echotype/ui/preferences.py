@@ -71,7 +71,7 @@ class PreferencesWindow(Adw.Window, Controls):
             row.name = name
             self.category_rows[name] = row
             self.categories.append(row)
-        self.categories.connect('row-activated', lambda _b, row: self.show(row.name))
+        self.categories.connect('row-activated', lambda _b, row: self.show_page(row.name))
         column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         column.append(self.search)
         column.append(Gtk.ScrolledWindow(child=self.categories, vexpand=True,
@@ -97,7 +97,7 @@ class PreferencesWindow(Adw.Window, Controls):
         keys = Gtk.EventControllerKey()
         keys.connect('key-pressed', self.on_key)
         self.add_controller(keys)
-        self.show(self.current)
+        self.show_page(self.current)
 
     # --- navigation -------------------------------------------------------------------
     def on_key(self, _controller, keyval, _keycode, _state):
@@ -139,7 +139,7 @@ class PreferencesWindow(Adw.Window, Controls):
         walk(page, '')
         return out
 
-    def show(self, name, focus=None):
+    def show_page(self, name, focus=None):
         self.current = name
         self.page(name)
         self.stack.set_visible_child_name(name)
@@ -162,7 +162,7 @@ class PreferencesWindow(Adw.Window, Controls):
     def search_changed(self, entry):
         query = entry.get_text().strip()
         if not query:
-            self.show(self.current)
+            self.show_page(self.current)
             return
         for name, _t, _i in CATEGORIES:
             self.page(name)
@@ -195,14 +195,13 @@ class PreferencesWindow(Adw.Window, Controls):
 
     def jump(self, name, row):
         self.search.set_text('')
-        self.show(name, focus=row)
+        self.show_page(name, focus=row)
 
     # --- pages --------------------------------------------------------------------------
     def look_page(self):
         page = Adw.PreferencesPage()
         look = Adw.PreferencesGroup(title=_('Captions'))
-        style = self.choice(_('Caption style (K)'), 'caption_mode', [
-            ('words', _('A few big words')), ('line', _('Whole line, karaoke'))])
+        style = self.widget_row(_('Caption style (K)'), self.style_tiles())
         words = self.spin(_('Words per caption'), 'words', 1, 3, 1, 0, _('Keys 1 · 2 · 3'), rebuild=True)
         self.bind(lambda: words.set_sensitive(self.s['caption_mode'] == 'words'))()
         look.add(style)
@@ -220,10 +219,7 @@ class PreferencesWindow(Adw.Window, Controls):
         page.add(look)
 
         colour = Adw.PreferencesGroup(title=_('Colour'))
-        self.color_mode = Adw.ComboRow(title=_('Colour from'), model=Gtk.StringList.new(list(colors.MODE_LABELS)))
-        self.bind(lambda: self.color_mode.set_selected(
-            colors.MODES.index(self.s['color_mode']) if self.s['color_mode'] in colors.MODES else 0))()
-        self.color_mode.connect('notify::selected', self.color_mode_changed)
+        self.color_mode = self.widget_row(_('Colour from'), self.colour_picker())
         colour.add(self.color_mode)
         self.color_style = self.choice(_('Colour style'), 'color_style',
                                        [(x, x.title()) for x in colors.STYLES],
@@ -238,9 +234,6 @@ class PreferencesWindow(Adw.Window, Controls):
         self.wallpaper_row.add_suffix(auto)
         self.wallpaper_row.add_suffix(pick)
         colour.add(self.wallpaper_row)
-        self.color_row = Adw.ActionRow(title=_('Text colour'))
-        self.color_row.add_suffix(self.color_button())
-        colour.add(self.color_row)
         self.bind(self.update_color_rows)()
         page.add(colour)
 
@@ -622,23 +615,12 @@ class PreferencesWindow(Adw.Window, Controls):
         self.gpu_row.set_active(True)
         self.main.aligner.install(gpu=True)
 
-    def color_mode_changed(self, row, _):
-        if self.loading:
-            return
-        self.s.set('color_mode', colors.MODES[row.get_selected()])
-        self.update_color_rows()
-        self.main.refresh_color(force=True)
-        self.main.area.queue_draw()
-
     def update_color_rows(self):
         if not hasattr(self, 'color_mode'):
             return
         mode = self.s['color_mode']
         self.color_style.set_visible(mode != 'manual')
-        note = getattr(self.main, 'color_note', '') if mode != 'manual' else ''
-        self.color_mode.set_subtitle(GLib.markup_escape_text(note))
         self.wallpaper_row.set_visible(mode == 'wallpaper')
-        self.color_row.set_visible(mode == 'manual')
         if mode == 'wallpaper':
             chosen = colors._path(self.s['wallpaper_image'])
             found = chosen or colors.current_wallpaper()

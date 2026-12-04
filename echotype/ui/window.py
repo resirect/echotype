@@ -32,7 +32,15 @@ window.echotype, window.echotype > *, window.echotype-widget { background: trans
 .echotype-settings row > box.header { min-height: 42px; }
 .echotype-settings row.spin spinbutton > button { min-height: 26px; min-width: 26px; padding: 0; }
 .echotype-settings headerbar { min-height: 42px; }
-.echotype-settings button.small-pill { padding: 4px 10px; min-height: 0; font-size: .92em; }
+.echotype-settings .song-card { padding: 12px; }
+.echotype-settings .cover { border-radius: 10px; background: alpha(currentColor, .08); }
+.echotype-settings button.style-tile { padding: 8px; border-radius: 14px; background: alpha(currentColor, .06); }
+.echotype-settings button.style-tile:checked { background: alpha(@accent_bg_color, .22); box-shadow: inset 0 0 0 2px @accent_bg_color; color: inherit; }
+.echotype-settings .tile-preview { background: #141414; border-radius: 9px; padding: 6px; min-height: 40px; }
+.echotype-settings button.swatch { min-width: 32px; min-height: 32px; padding: 3px; border-radius: 999px; background: alpha(currentColor, .07); }
+.echotype-settings button.swatch.selected { box-shadow: inset 0 0 0 2px @accent_color; }
+.echotype-settings button.follow.selected { background: alpha(@accent_bg_color, .28); box-shadow: inset 0 0 0 2px @accent_bg_color; }
+.echotype-settings button.all-settings { font-weight: bold; }
 .echotype-settings row.search-hit { background: alpha(@accent_bg_color, .28); }
 /* first-run welcome, shown over the empty caption area */
 .echotype-welcome { margin: 24px; }
@@ -136,6 +144,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.prefs = None             # All settings window, kept once built
         self.refresh_pending = False
         settings.listeners.append(self.settings_changed)
+        # Asking whether sound can be recorded starts GStreamer, which can take a
+        # second; do it in the background so the Sync settings open at once.
+        GLib.timeout_add_seconds(2, lambda: threading.Thread(target=capture.available, daemon=True).start())
         self.last_frame = None
         self.demo = demo
         self.widget = None  # desktop widget window while in widget mode
@@ -1137,7 +1148,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.prefs = PreferencesWindow(self)
         self.prefs.refresh()
         if page:
-            self.prefs.show(page)
+            self.prefs.show_page(page)
         self.prefs.present()
 
     def settings_changed(self):
@@ -1265,12 +1276,14 @@ class CaptionWindow(Gtk.ApplicationWindow):
 
     def _color_ready(self, signature, color, note=None):
         self.color_signature = signature
-        if note is not None:
-            self.color_note = note
-            self.refresh_settings()
-        if color != self.derived_color:
+        changed = color != self.derived_color
+        if changed:
             self.derived_color = color
             self.area.queue_draw()
+        if note is not None:
+            self.color_note = note
+        if changed or note is not None:
+            self.refresh_settings()  # after the colour is stored: previews show it
         return False
 
     def choose_lyrics_file(self):
