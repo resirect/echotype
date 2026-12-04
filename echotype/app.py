@@ -62,8 +62,10 @@ class App(Adw.Application):
 def main(argv=None):
     parser = argparse.ArgumentParser(prog='echotype', description=__doc__)
     parser.add_argument('--version', action='version', version='EchoType ' + __version__)
-    parser.add_argument('-t', '--terminal', action='store_true',
-                        help='show the lyrics in this terminal instead of a window')
+    view = parser.add_mutually_exclusive_group()
+    view.add_argument('-t', '--terminal', action='store_true',
+                      help='show the lyrics in this terminal (the default when typed alone in one)')
+    view.add_argument('--window', action='store_true', help='open the window, also from a terminal')
     parser.add_argument('--demo', action='store_true', help='preview captions without a player')
     parser.add_argument('--widget', action=argparse.BooleanOptionalAction, default=None,
                         help='start as a desktop widget (default: as last left)')

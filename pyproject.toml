@@ -24,7 +24,7 @@ classifiers = [
 test = ["pytest", "numpy"]
 
 [project.scripts]
-echotype = "echotype.app:main"
+echotype = "echotype.start:main"
 
 [tool.setuptools.dynamic]
 version = { attr = "echotype.__version__" }

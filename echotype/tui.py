@@ -1,4 +1,4 @@
-"""EchoType in the terminal (``echotype --terminal``): the synced lyrics drawn
+"""EchoType in the terminal (`echotype` typed alone in one, or `--terminal`): the synced lyrics drawn
 right in the terminal window, like cava, instead of opening a window.
 
 It follows the same players and reads the same lyrics library and settings as

@@ -16,4 +16,4 @@ for kind in scalable symbolic; do
     mkdir -p "$icons/../../$kind/apps"
     cp data/icons/hicolor/$kind/apps/*.svg "$icons/../../$kind/apps/"
 done
-echo "EchoType installed. Launch it from your app menu or run: echotype"
+echo "EchoType installed. Open it from your app menu, or type echotype in a terminal to see the lyrics there."

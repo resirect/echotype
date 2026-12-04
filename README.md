@@ -75,8 +75,10 @@ cd echotype
 flatpak-builder --user --install --install-deps-from=flathub --force-clean build packaging/flatpak/io.github.resirect.EchoType.yml
 ```
 
-EchoType is now in your app menu. From a terminal, start it with
-`flatpak run io.github.resirect.EchoType`.
+EchoType is now in your app menu. Typing
+`flatpak run io.github.resirect.EchoType` in a terminal shows the lyrics right
+in the terminal ([In the terminal](#in-the-terminal) shows how to shorten that
+to `echotype`).
 
 ### Option 2: Install script
 
@@ -97,8 +99,9 @@ cd echotype
 ./install.sh
 ```
 
-EchoType is now in your app menu. From a terminal, start it with
-`echotype`. If the menu entry or the command doesn't work, run
+EchoType is now in your app menu. Typing `echotype` in a terminal shows the
+lyrics right in the terminal; `echotype --window` opens the window. If the
+menu entry or the command doesn't work, run
 `pipx ensurepath`, then log out and back in.
 
 To update later, run `git pull` and then `./install.sh` again in the same
@@ -207,11 +210,21 @@ available, use the install script instead.
 
 ## In the terminal
 
-`echotype --terminal` shows the lyrics right in the terminal window instead
-of opening one, like cava: the line being sung with its words lighting up,
-the lines around it, and the song's progress. `Space` pauses, `←` `→` seek,
-`N` and `P` skip tracks, `Q` or `Ctrl`+`C` quits. With the Flatpak, run
-`flatpak run io.github.resirect.EchoType --terminal`.
+Type `echotype` in a terminal and the lyrics show up right there, like cava:
+the line being sung with its words lighting up, the lines around it, and the
+song's progress. `Space` pauses, `←` `→` seek, `N` and `P` skip tracks, `Q` or
+`Ctrl`+`C` quits.
+
+The app menu still opens the window, and so does `echotype --window` (or any
+other option, such as `--widget`) from a terminal. `echotype &` opens the
+window too, since a program in the background cannot draw in the terminal.
+
+With the Flatpak, the command is `flatpak run io.github.resirect.EchoType`.
+To type just `echotype`, add this line to `~/.bashrc` (or `~/.zshrc`):
+
+```sh
+alias echotype='flatpak run io.github.resirect.EchoType'
+```
 
 It uses the same settings and lyrics as the window, so songs the window has
 timed word by word are timed in the terminal too. It does not time lyrics
