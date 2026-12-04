@@ -1,6 +1,6 @@
 # Maintainer: resirect
 pkgname=echotype
-pkgver=2.2.2
+pkgver=2.3.0
 pkgrel=1
 pkgdesc='Live, word-synced lyrics for any MPRIS music player'
 arch=('any')

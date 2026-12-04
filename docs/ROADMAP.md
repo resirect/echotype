@@ -87,7 +87,7 @@ Status of the 2.0 rebuild.
 - `echotype` typed alone in a terminal shows the lyrics there (tui.py, no GTK); the app
   menu, `echotype &` and any option still open the window, `--window` forces it.
 
-## Done (next release)
+## Done (2.3.0)
 
 - Players that offer their own clock (`io.github.resirect.PlayerClock1`,
   docs/PLAYER_CLOCK.md) are followed by it: the audible position straight

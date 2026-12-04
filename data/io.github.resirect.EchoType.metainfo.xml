@@ -45,6 +45,20 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.3.0" date="2026-12-04">
+      <description>
+        <p>New:</p>
+        <ul>
+          <li>New settings: Tab opens quick settings next to the captions (the current song with its actions, caption style, colour, size and sync); All settings opens a window with pages and a search</li>
+          <li>Players that offer their own clock (PlayerClock1) are followed exactly, with no sync check needed</li>
+        </ul>
+        <p>Better:</p>
+        <ul>
+          <li>All settings opens quickly, and Esc closes it</li>
+          <li>The wallpaper colour is looked up faster</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.2.2" date="2026-12-04">
       <description>
         <p>New:</p>
