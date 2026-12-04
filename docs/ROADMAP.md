@@ -46,7 +46,7 @@ Status of the 2.0 rebuild.
 - Stepped players (MPRIS position updated only every few seconds) no longer make the
   words jump back or run late; captions with a lone dash stay together.
 - Karaoke mode (`K`): the whole line with a sweep, the next line shown early when free.
-- Per-player offset (`(` `)`, `Ctrl`+`R`), shown in Tab → Timing.
+- Per-player offset (`(` `)`, `Ctrl`+`R`), shown in Tab → Sync.
 - Russian interface (`echotype/data/locale/ru.po`, read at start, no build step);
   shortcuts work on non-Latin keyboard layouts.
 - Local log, crash marker and "Copy debug info" (no song names).
@@ -86,6 +86,15 @@ Status of the 2.0 rebuild.
   within 0.2 s (was 88.2%), no song worse by more than one word, slightly faster overall.
 - `echotype` typed alone in a terminal shows the lyrics there (tui.py, no GTK); the app
   menu, `echotype &` and any option still open the window, `--window` forces it.
+
+## Done (next release)
+
+- Settings redesign: `Tab` opens a quick panel (caption style, size, colour,
+  sync, the current song's actions) that is built once and kept, so it opens
+  at once. **All settings** opens a separate window with pages (Look, Window,
+  Sync, Word timing, Lyrics, Sharing, General), a search that jumps to the
+  row, rarely used options folded under Advanced, and a confirmation before
+  Reset. Open settings follow changes made with keys.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on

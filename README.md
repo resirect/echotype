@@ -16,7 +16,7 @@ overlay for streams and videos.
 - Works on any Linux desktop: GNOME, KDE, Hyprland, Sway, X11…
 - Finds lyrics by itself, and can time every word to the singer's voice.
   This runs on your computer; your music is never uploaded.
-- In English and Russian (it follows your system; **Tab → Display →
+- In English and Russian (it follows your system; **All settings → General →
   Language** changes it).
 
 ## Install
@@ -120,9 +120,10 @@ One-click installs from Flathub and the Arch User Repository are planned.
 1. **Start your music player and play a song.**
 2. **Open EchoType.** It notices the song by itself and looks for lyrics.
    When it finds them, the captions start.
-3. **Press `Tab`** to open the settings beside the captions: colours, text
-   size, words per caption and more. Press `Tab` or `Esc` again to close
-   them.
+3. **Press `Tab`** for quick settings beside the captions: caption style,
+   text size, colour, sync and the current song's actions. Press `Tab` or
+   `Esc` again to close them. The **All settings** button at the bottom
+   opens a window with everything else, sorted into pages, with a search.
 4. **Press `F`** (or double-click) for fullscreen.
 
 That's all you need for everyday use. Everything below is for when you want
@@ -134,7 +135,8 @@ Most lyrics found online only say when each *line* starts, so EchoType has
 to guess the words in between. It can do much better by listening to the
 song itself:
 
-1. Press `Tab`, open **Timing**, and choose **Alignment pack → Install**.
+1. Press `Tab`, click **All settings**, open **Word timing** and choose
+   **Alignment pack → Install**.
    This is a one-time download of about 1.5 GB.
 2. From then on, every song with a music file on your computer is timed
    word by word the first time you play it. It runs in the background and
@@ -142,27 +144,28 @@ song itself:
    line by line meanwhile). The result is saved, so each song only needs it
    once.
 
-Use Spotify or a browser? Turn on **Tab → Timing → Align streamed songs**.
+Use Spotify or a browser? Turn on **All settings → Word timing → Align streamed songs**.
 EchoType then records what your speakers play during the song's first play
 and times the words afterwards. It records only your computer's sound
 output, never the microphone, and deletes the recording when it's done.
 
-Have an NVIDIA graphics card? **Tab → Timing → Use the NVIDIA graphics card →
-Add** replaces the pack's PyTorch with one that can use it (about 3 GB), which
+Have an NVIDIA graphics card? **All settings → Word timing → Advanced →
+Use the NVIDIA graphics card → Add** replaces the pack's PyTorch with one that can use it (about 3 GB), which
 times songs many times faster with the same result. Without enough free
 graphics memory EchoType uses the processor as before. Songs without lyrics
 are still transcribed on the processor.
 
 Songs in Russian, Ukrainian, Japanese, Chinese, Korean, Portuguese, Polish
 and 16 other languages need an extra download (about 1.2 GB per language).
-Allow it under **Tab → Timing → Download language models**. Spanish, French,
+Allow it under **All settings → Word timing → Advanced → Download
+language models**. Spanish, French,
 German and Italian work without one, and get more exact with it.
 
 ## Keyboard shortcuts
 
 | Key | What it does |
 | --- | --- |
-| `Tab` | Settings |
+| `Tab` | Quick settings (**All settings** at the bottom) |
 | `F` or double-click | Fullscreen (`Esc` leaves) |
 | `W` | Desktop widget (see below) |
 | `1` `2` `3` | Show 1, 2 or 3 words at a time |
@@ -188,7 +191,7 @@ still `Q`.
 
 ## Karaoke mode
 
-Press `K` (or **Tab → Display → Caption style**) to show the whole line
+Press `K` (or **Tab → Caption style**) to show the whole line
 instead of a few big words. The sung part lights up, the word being sung
 fills from left to right, and the rest waits dimmed. When the screen is
 free, the next line appears a moment early so you can read ahead. Press `K`
@@ -198,7 +201,7 @@ again to go back.
 
 Press `W` to turn the window into a borderless strip with only the words.
 Double-click or right-click it to get the window back; scroll over it to
-resize it. In **Tab → Display → Widget** you can put it above your windows or
+resize it. In **All settings → Window → Widget** you can put it above your windows or
 on the desktop behind them, and choose the position. `echotype --widget`
 starts straight in widget mode.
 
@@ -236,7 +239,7 @@ display, so it also works over SSH.
 For streams and recordings, EchoType can serve the words as a web page with
 a transparent background, for an OBS **Browser** source:
 
-1. In EchoType, open **Tab → Display → OBS overlay**, turn on **Overlay for
+1. In EchoType, open **All settings → Sharing → OBS overlay**, turn on **Overlay for
    OBS** and copy the address (`http://127.0.0.1:47280/`).
 2. In OBS: **Sources → + → Browser**, paste the address into **URL**, and set
    **Width** and **Height** to your canvas size (for example 1920 × 1080).
@@ -293,7 +296,7 @@ To turn it on, Discord needs an application to name the activity:
 1. Open <https://discord.com/developers/applications> and sign in.
 2. **New Application**, name it `EchoType`, create it.
 3. Copy the **Application ID** from its General Information page.
-4. In EchoType: **Tab → Lyrics → Discord status**, paste the ID and turn on
+4. In EchoType: **All settings → Sharing → Discord status**, paste the ID and turn on
    **Show in Discord status**.
 
 The status disappears while the song is paused and when EchoType closes.
@@ -309,7 +312,7 @@ correction for the song is included.
 
 ## Timing songs in advance
 
-**Tab → Timing → Time my music folder in advance** times songs you have not
+**All settings → Word timing → Time my music folder in advance** times songs you have not
 played yet, one at a time, while EchoType is open and plugged in. The song you
 are playing always goes first. Lyrics are looked up the same way as when you
 play the song, so titles and artists in your music folder are sent to the
@@ -323,7 +326,7 @@ moves the lyrics 0.1 seconds, and EchoType remembers it for that song. If
 every song from one player is off (some players buffer the sound), press `(`
 or `)`: EchoType remembers that for the player. If *every* song is off by the
 same amount (Bluetooth headphones often cause this), press `{` or `}`, or set
-**Tab → Timing → Global offset**.
+**Tab → Sync → Every song**.
 
 Some players also report the wrong position. EchoType catches this by
 briefly listening to your speakers after you press play or skip, and
@@ -333,7 +336,7 @@ songs. If a streamed song's words are early or late, press `(` or `)` for the
 player, or `[` or `]` for that song.
 
 **EchoType closed, or something else went wrong.**
-Open **Tab → Lyrics → Copy debug info** and paste it into a bug report. It
+Open **All settings → General → Copy debug info** and paste it into a bug report. It
 lists the versions, your player, the settings that matter and the end of
 EchoType's log. It contains no song names; read it before you send it. The
 log itself is in `~/.local/state/echotype/` (in the Flatpak:
@@ -357,7 +360,7 @@ are used the same way. Or press `A`, and EchoType writes the lyrics by
 listening to the vocals (this needs the alignment pack). These lyrics are
 machine-made, so check them in the library (`B`).
 
-More lyric sources can be turned on under **Tab → Lyrics**. They often have
+More lyric sources can be turned on under **All settings → Lyrics**. They often have
 better timing, but they are unofficial services and receive the song's
 title and artist, so they are off by default.
 
@@ -372,10 +375,10 @@ A few players need a small extra:
 | Firefox | Open `about:config` and set `media.hardwaremediakeys.enabled` to `true` |
 
 If several players are open, EchoType follows the one that is playing. To
-always follow one, choose it under **Tab → Timing → Player**.
+always follow one, choose it under **All settings → Sync → Player**.
 
 **I want different colours.**
-**Tab → Display** can colour the captions with a colour you pick, the album
+**Tab → Colour from** can colour the captions with a colour you pick, the album
 cover, your desktop wallpaper or your system accent colour. Window size
 presets (widescreen, vertical for phone videos, square, a thin strip) are
 there too.
@@ -401,7 +404,7 @@ there too.
   report yourself.
 - About once a day EchoType asks GitHub for the latest version number, so it
   can tell you when an update is out. Nothing about you or your music is
-  sent; you can turn it off in Tab → Lyrics → **Check for updates**.
+  sent; you can turn it off in All settings → General → **Check for updates**.
 
 ---
 
@@ -486,7 +489,7 @@ PipeWire, for example, can run more than a second ahead depending on its
 buffer. For local files, EchoType records 4 s of the output monitor after
 each play, seek or track change, cross-correlates it with the decoded file
 and corrects its clock. It needs `pulsesrc` or `parec`, and decodes with
-ffmpeg or GStreamer. Turn it off under **Tab → Timing → Check sync with the
+ffmpeg or GStreamer. Turn it off under **All settings → Sync → Check sync with the
 speakers**.
 
 ### Other details

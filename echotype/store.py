@@ -98,6 +98,7 @@ class Settings(dict):
     def __init__(self, path=None):
         super().__init__(DEFAULTS)
         self.path = Path(path) if path else config_dir() / 'settings.json'
+        self.listeners = []  # called after every save, e.g. to show the new value in settings
         try:
             saved = json.loads(self.path.read_text())
             self.update({k: v for k, v in saved.items() if k in DEFAULTS})
@@ -106,6 +107,8 @@ class Settings(dict):
 
     def save(self):
         atomic_write(self.path, json.dumps(self, indent=2, sort_keys=True))
+        for listener in list(self.listeners):
+            listener()
 
     def set(self, key, value):
         self[key] = value

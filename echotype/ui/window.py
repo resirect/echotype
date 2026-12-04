@@ -32,6 +32,8 @@ window.echotype, window.echotype > *, window.echotype-widget { background: trans
 .echotype-settings row > box.header { min-height: 42px; }
 .echotype-settings row.spin spinbutton > button { min-height: 26px; min-width: 26px; padding: 0; }
 .echotype-settings headerbar { min-height: 42px; }
+.echotype-settings button.small-pill { padding: 4px 10px; min-height: 0; font-size: .92em; }
+.echotype-settings row.search-hit { background: alpha(@accent_bg_color, .28); }
 /* first-run welcome, shown over the empty caption area */
 .echotype-welcome { margin: 24px; }
 .echotype-welcome .welcome-title { font-family: "EchoType Display"; font-size: 56px; letter-spacing: 2px; }
@@ -129,7 +131,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.last_tick = 0
         self.note, self.note_timer = '', None   # short on-screen message
         self.told_streamed = False
-        self.settings_window = None
+        self.settings_window = None   # the quick panel while it is open (Tab)
+        self.quick = None             # the quick panel, kept once built
+        self.prefs = None             # All settings window, kept once built
+        self.refresh_pending = False
+        settings.listeners.append(self.settings_changed)
         self.last_frame = None
         self.demo = demo
         self.widget = None  # desktop widget window while in widget mode
@@ -185,7 +191,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.apply_discord()
         if eclog.crashed_before() and not demo:
             GLib.timeout_add(1500, lambda: self.flash(
-                _('EchoType closed unexpectedly last time. Tab → Lyrics → Copy debug info shows why.'), 8000))
+                _('EchoType closed unexpectedly last time. Tab → All settings → General → Copy debug info shows why.'), 8000))
         self.update_box = None
         if settings['overlay']:
             self.set_overlay(True)
@@ -230,8 +236,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.update(immediate=kind in ('seek', 'player', 'track'))
         self.schedule_sync()
         self.push_discord()
-        if self.settings_window:
-            self.settings_window.refresh_players()
+        self.refresh_settings()
 
     # --- sync check (sync.py) -------------------------------------------------
     def schedule_sync(self, again=False, retries=2, delay=1200):
@@ -343,6 +348,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             text = self.with_header(lrc.split_bilingual(result.text), source)
             store.save_library(song.metadata, text)
             self.use_lyrics(song, text, source)
+        self.refresh_settings()
         self.area.queue_draw()
         return False
 
@@ -366,10 +372,11 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if align and (kind in ('line', 'mixed') or legacy or plain) and not aligned:
             self.maybe_align(song)
         if plain and not self.aligner.available() and self.aligner.verified != 'checking':
-            song.status = _('Lyrics without timing · install word timing (Tab → Timing) to follow them')
+            song.status = _('Lyrics without timing · install word timing (Tab → All settings → Word timing) to follow them')
         if self.fix_window and self.fix_window.song is song:
             self.fix_window.reload()
         self.update(immediate=True)
+        self.refresh_settings()
 
     def rebuild(self):
         song = self.song
@@ -402,7 +409,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self._pending_align = (song, mode, force)
             self.align_status = ''
         elif mode == 'align':
-            self.align_status = _('alignment pack not installed (Tab → Timing)')
+            self.align_status = _('alignment pack not installed (Tab → All settings → Word timing)')
         return False
 
     def maybe_align(self, song, force=False):
@@ -414,7 +421,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if self.settings['capture_streams']:
                 self.start_capture(song)
             else:
-                self.align_status = (_('streamed track · turn on "Align streamed songs" in Tab → Timing')
+                self.align_status = (_('streamed track · turn on "Align streamed songs" in Tab → All settings → Word timing')
                                      if force else '')
             return
         if force:
@@ -431,7 +438,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if not self.pack_ready(song, 'transcribe', force):
             return
         if 'transcription' not in self.aligner.features:
-            self.align_status = _('transcription needs a pack update (Tab → Timing)')
+            self.align_status = _('transcription needs a pack update (Tab → All settings → Word timing)')
             return
         audio = self.align_audio(song)
         if not audio:
@@ -472,6 +479,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                      render.fmt(float(metadata.get('mpris:length') or 0) / 1e6))
             self.finish_capture()
             self.load_song(metadata)
+            self.refresh_settings()
             self.stats.loaded(store.song_label(metadata))
             self.refresh_color()
             self.update(immediate=True)
@@ -556,8 +564,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
                     self.maybe_transcribe(song, pending[2])
                 else:
                     self.maybe_align(song, pending[2])
-            if self.settings_window:
-                self.settings_window.on_setup_event(payload)
+            if self.prefs:
+                self.prefs.on_setup_event(payload)
             if self.welcome:
                 self.welcome_setup(payload)
         elif kind == 'progress':
@@ -588,7 +596,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if song and payload['key'] == song.key:
                 if payload.get('missing'):
                     self.align_status = (payload.get('error') or _('language model missing')) + \
-                        _(' · allow downloads in Tab → Timing')
+                        _(' · allow downloads in Tab → All settings → Word timing → Advanced')
                 else:
                     self.align_status = _('alignment failed: ') + (payload.get('error') or '')[:60]
         self.area.queue_draw()
@@ -719,7 +727,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.welcome_button.set_visible(False)
         elif payload.get('checked'):
             self.welcome_note.set_label(_('The download finished, but word timing does not start. '
-                                        'Open settings (Tab) → Timing to reinstall it.'))
+                                        'Open Tab → All settings → Word timing to reinstall it.'))
             self.welcome_button.set_visible(False)
 
     def update(self, immediate=False):
@@ -1011,8 +1019,6 @@ class CaptionWindow(Gtk.ApplicationWindow):
                 offsets.pop(player.identity)
             self.settings.set('player_offsets', offsets)
             self.flash(_('%s: %+.2f s') % (player_name(player.identity), self.player_offset()))
-            if self.settings_window:
-                self.settings_window.show_player_offset()
         elif name == 'k':
             mode = 'words' if self.settings['caption_mode'] == 'line' else 'line'
             self.settings.set('caption_mode', mode)
@@ -1078,12 +1084,15 @@ class CaptionWindow(Gtk.ApplicationWindow):
     PANELS = {'settings': 'settings_window', 'fix': 'fix_window', 'library': 'library_window',
               'stats': 'stats_window'}
 
-    def open_panel(self, kind, page=None):
+    def open_panel(self, kind):
         for attr in self.PANELS.values():
             setattr(self, attr, None)
         if kind == 'settings':
-            from .settings import SettingsPanel
-            panel = SettingsPanel(self, page)  # fresh each time: shows values changed by keys
+            if not self.quick:
+                from .quick import QuickPanel
+                self.quick = QuickPanel(self)
+            panel = self.quick
+            panel.refresh()
         elif kind == 'fix':
             from .fix import FixPanel
             panel = FixPanel(self, self.song)
@@ -1118,6 +1127,47 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.split.set_show_sidebar(False)
 
     close_settings = close_panel
+
+    def open_settings_window(self, page=None):
+        """All settings, in a window of its own beside the captions."""
+        if self.panel_kind == 'settings':
+            self.close_panel()
+        if not self.prefs:
+            from .preferences import PreferencesWindow
+            self.prefs = PreferencesWindow(self)
+        self.prefs.refresh()
+        if page:
+            self.prefs.show(page)
+        self.prefs.present()
+
+    def settings_changed(self):
+        """A setting was saved (by a key, a panel or a reset): show it in open settings."""
+        if not self.refresh_pending and (self.settings_window or (self.prefs and self.prefs.get_visible())):
+            self.refresh_pending = True
+            GLib.idle_add(self._refresh_settings)
+
+    def _refresh_settings(self):
+        self.refresh_pending = False
+        self.refresh_settings()
+        return False
+
+    def refresh_settings(self):
+        if self.settings_window:
+            self.settings_window.refresh()
+        if self.prefs and self.prefs.get_visible():
+            self.prefs.refresh()
+
+    def reset_settings(self):
+        self.settings.reset()
+        # Settings that drive something running, not just the drawing.
+        if self.overlay_server:
+            self.set_overlay(False)
+        if self.watcher:
+            self.watcher.pin(self.settings['pinned_player'])
+        self.refresh_color()
+        self.rebuild()
+        self.update(immediate=True)
+        self.refresh_settings()
 
     def _sidebar_toggled(self, split, _):
         if split.get_show_sidebar() or not self.panel_kind:
@@ -1170,8 +1220,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if mode == 'manual':
             self.derived_color = None
             self.color_note = ''
-            if self.settings_window:
-                self.settings_window.update_color_rows()
+            self.refresh_settings()
             return
         metadata = self.song.metadata if self.song else {}
         fallback = _('using the fixed colour')
@@ -1218,8 +1267,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.color_signature = signature
         if note is not None:
             self.color_note = note
-            if self.settings_window:
-                self.settings_window.update_color_rows()
+            self.refresh_settings()
         if color != self.derived_color:
             self.derived_color = color
             self.area.queue_draw()
@@ -1399,6 +1447,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.updates.stop()
 
     def on_close(self, *args):
+        if self.prefs:
+            self.prefs.destroy()
+            self.prefs = None
         if self.widget:
             self.widget.destroy()
             self.widget = None

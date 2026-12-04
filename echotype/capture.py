@@ -12,6 +12,7 @@ Works with PulseAudio and PipeWire (through pipewire-pulse): GStreamer's
 always named explicitly (``<sink>.monitor``), because ``@DEFAULT_MONITOR@``
 can resolve to the microphone under PipeWire.
 """
+import functools
 import os
 import shutil
 import subprocess
@@ -88,7 +89,9 @@ def _gst():
         return None
 
 
+@functools.cache
 def available():
+    """Whether the sound output can be recorded (does not change while running)."""
     return bool(_gst() or shutil.which('parec'))
 
 

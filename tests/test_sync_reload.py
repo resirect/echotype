@@ -36,7 +36,7 @@ def test_track_announced_twice_loads_once():
 
     loaded = []
     player = SimpleNamespace(identity='test', metadata={})
-    win = SimpleNamespace(player=player, song=None, settle_timer=None, settings_window=None,
+    win = SimpleNamespace(player=player, song=None, settle_timer=None, settings_window=None, prefs=None, refresh_settings=lambda: None,
                           SETTLE_MS=30, load_song=lambda m: loaded.append(m['mpris:length']),
                           finish_capture=lambda: None, refresh_color=lambda: None,
                           update=lambda immediate=False: None, schedule_sync=lambda: None,
