@@ -71,7 +71,7 @@ Status of the 2.0 rebuild.
 - Repair pass for weak lines also tries the shared model output first, and the exact run only
   for lines that fail there: on the test songs 88.2% of words within 0.2 s (was 86.7%), same time.
 
-## Since 2.2.1
+## Done (2.2.2)
 - A new track announced twice by the player (mpv: first without a length) is loaded once,
   so its lyrics are looked up once, with the right length.
 - Plain lyrics (no timing at all) are timed too: pasted with Ctrl+V, a .txt via L or beside
@@ -84,6 +84,8 @@ Status of the 2.0 rebuild.
 - Line-timed lyrics use the same whole-song placement: a line whose stamp is within 1 s of
   where the placement put it is searched for from the placement. Test songs: 91.4% of words
   within 0.2 s (was 88.2%), no song worse by more than one word, slightly faster overall.
+- `echotype` typed alone in a terminal shows the lyrics there (tui.py, no GTK); the app
+  menu, `echotype &` and any option still open the window, `--window` forces it.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
