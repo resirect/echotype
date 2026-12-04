@@ -307,7 +307,7 @@ def _video_wallpaper(home):
 
 
 def _swww(home):
-    # Without a running daemon the query waits about half a second to fail.
+    # Without a running daemon the query only fails after a timeout.
     runtime = Path(os.environ.get('XDG_RUNTIME_DIR') or '/run/user/%d' % os.getuid())
     if not any(runtime.glob('*swww*')) and not any(runtime.glob('*awww*')):
         return None

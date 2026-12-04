@@ -45,8 +45,9 @@ def matches(query, *texts):
 class SettingsView(Adw.BreakpointBin, Controls):
     """All settings, shown in a window of its own (window.open_settings_window).
 
-    The narrow-layout breakpoint lives on this widget, not on the window: on
-    the window it made the first frame take over a second."""
+    A widget rather than a window, so the narrow layout does not depend on the
+    window class. Nothing slow may run while it is built: the wallpaper shown
+    on the Look page comes from the colour job (window.found_wallpaper)."""
 
     def __init__(self, main):
         super().__init__(width_request=360, height_request=300)
