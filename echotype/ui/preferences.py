@@ -42,10 +42,14 @@ def matches(query, *texts):
     return all(word in haystack for word in query.lower().split())
 
 
-class PreferencesWindow(Adw.Window, Controls):
+class SettingsView(Adw.BreakpointBin, Controls):
+    """All settings, shown in a window of its own (window.open_settings_window).
+
+    The narrow-layout breakpoint lives on this widget, not on the window: on
+    the window it made the first frame take over a second."""
+
     def __init__(self, main):
-        super().__init__(title=_('EchoType settings'), transient_for=main, hide_on_close=True,
-                         default_width=860, default_height=640)
+        super().__init__(width_request=360, height_request=300)
         self.init_controls(main)
         self.add_css_class('echotype-settings')
         self.pages = {}      # name -> built Adw.PreferencesPage
@@ -60,7 +64,7 @@ class PreferencesWindow(Adw.Window, Controls):
                                       margin_end=12, margin_bottom=6)
         self.search.set_key_capture_widget(self)
         self.search.connect('search-changed', self.search_changed)
-        self.search.connect('stop-search', lambda *_: self.search.set_text(''))
+        self.search.connect('stop-search', self.escape)  # Esc while typing (the box has focus)
         self.categories = Gtk.ListBox(css_classes=['navigation-sidebar'])
         self.category_rows = {}
         for name, title, icon in CATEGORIES:
@@ -89,7 +93,7 @@ class PreferencesWindow(Adw.Window, Controls):
         self.split.set_sidebar(Adw.NavigationPage(title=_('Settings'), child=sidebar))
         self.content_page = Adw.NavigationPage(title='', child=content, tag='content')
         self.split.set_content(self.content_page)
-        self.set_content(self.split)
+        self.set_child(self.split)
         narrow = Adw.Breakpoint.new(Adw.BreakpointCondition.parse('max-width: 600sp'))
         narrow.add_setter(self.split, 'collapsed', True)
         self.add_breakpoint(narrow)
@@ -100,12 +104,20 @@ class PreferencesWindow(Adw.Window, Controls):
         self.show_page(self.current)
 
     # --- navigation -------------------------------------------------------------------
+    def escape(self, *args):
+        """Esc: clear the search first, then close."""
+        if self.search.get_text():
+            self.search.set_text('')
+        else:
+            self.close_view()
+
+    def close_view(self):
+        if self.get_root():
+            self.get_root().close()
+
     def on_key(self, _controller, keyval, _keycode, _state):
         if keyval == Gdk.KEY_Escape:
-            if self.search.get_text():
-                self.search.set_text('')
-            else:
-                self.close()
+            self.escape()
             return True
         return False
 
@@ -387,7 +399,7 @@ class PreferencesWindow(Adw.Window, Controls):
         page.add(group)
         files = Adw.PreferencesGroup(title=_('Library'))
         library = Adw.ButtonRow(title=_('Browse lyrics library (B)'))
-        library.connect('activated', lambda *_: (self.close(), self.main.open_panel('library')))
+        library.connect('activated', lambda *_: (self.close_view(), self.main.open_panel('library')))
         files.add(library)
         folder = Adw.ButtonRow(title=_('Open lyrics library folder'))
         folder.connect('activated', lambda *_: Gtk.FileLauncher.new(
@@ -491,7 +503,7 @@ class PreferencesWindow(Adw.Window, Controls):
         general.add(self.switch(_('Keep listening stats'), 'keep_stats',
                                 _('Kept only on this computer, never sent anywhere.')))
         stats = Adw.ButtonRow(title=_('Listening stats (I)'))
-        stats.connect('activated', lambda *_: (self.close(), self.main.open_panel('stats')))
+        stats.connect('activated', lambda *_: (self.close_view(), self.main.open_panel('stats')))
         general.add(stats)
         page.add(general)
 
@@ -623,7 +635,7 @@ class PreferencesWindow(Adw.Window, Controls):
         self.wallpaper_row.set_visible(mode == 'wallpaper')
         if mode == 'wallpaper':
             chosen = colors._path(self.s['wallpaper_image'])
-            found = chosen or colors.current_wallpaper()
+            found = chosen or self.main.found_wallpaper  # found by the colour job, off the main thread
             self.wallpaper_row.set_subtitle(
                 ((_('Chosen: ') if chosen else _('Detected: ')) + found.name) if found else
                 _('Not detected on this desktop · choose an image'))
@@ -641,7 +653,7 @@ class PreferencesWindow(Adw.Window, Controls):
                 self.set_wallpaper(dialog.open_finish(result).get_path())
             except GLib.Error:
                 pass
-        dialog.open(self, None, chosen)
+        dialog.open(self.get_root(), None, chosen)
 
     def set_wallpaper(self, path):
         self.s.set('wallpaper_image', path or '')

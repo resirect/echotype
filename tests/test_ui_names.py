@@ -12,7 +12,7 @@ except (ValueError, ImportError):
     pytest.skip('GTK 4 / libadwaita not installed', allow_module_level=True)
 
 from echotype.ui.controls import Controls  # noqa: E402
-from echotype.ui.preferences import PreferencesWindow  # noqa: E402
+from echotype.ui.preferences import SettingsView  # noqa: E402
 from echotype.ui.quick import QuickPanel  # noqa: E402
 
 
@@ -20,7 +20,7 @@ def own_methods(cls):
     return [name for name in vars(cls) if not name.startswith('__')]
 
 
-@pytest.mark.parametrize('cls, base', [(Controls, Adw.Bin), (Controls, Adw.Window),
-                                       (QuickPanel, Adw.Bin), (PreferencesWindow, Adw.Window)])
+@pytest.mark.parametrize('cls, base', [(Controls, Adw.Bin), (Controls, Adw.BreakpointBin),
+                                       (QuickPanel, Adw.Bin), (SettingsView, Adw.BreakpointBin)])
 def test_no_gtk_names(cls, base):
     assert [name for name in own_methods(cls) if hasattr(base, name)] == []

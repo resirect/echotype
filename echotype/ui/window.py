@@ -141,7 +141,8 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.told_streamed = False
         self.settings_window = None   # the quick panel while it is open (Tab)
         self.quick = None             # the quick panel, kept once built
-        self.prefs = None             # All settings window, kept once built
+        self.prefs = None             # All settings (SettingsView), kept once built
+        self.prefs_window = None      # the window holding it
         self.refresh_pending = False
         settings.listeners.append(self.settings_changed)
         # Asking whether sound can be recorded starts GStreamer, which can take a
@@ -158,6 +159,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.panel_kind = None
         self.sync_token = None
         self.derived_color = None
+        self.found_wallpaper = None
         self.color_signature = None
         self.color_note = ''
 
@@ -1144,16 +1146,18 @@ class CaptionWindow(Gtk.ApplicationWindow):
         if self.panel_kind == 'settings':
             self.close_panel()
         if not self.prefs:
-            from .preferences import PreferencesWindow
-            self.prefs = PreferencesWindow(self)
+            from .preferences import SettingsView
+            self.prefs = SettingsView(self)
+            self.prefs_window = Adw.Window(title=_('EchoType settings'), transient_for=self, hide_on_close=True,
+                                           default_width=860, default_height=640, content=self.prefs)
         self.prefs.refresh()
         if page:
             self.prefs.show_page(page)
-        self.prefs.present()
+        self.prefs_window.present()
 
     def settings_changed(self):
         """A setting was saved (by a key, a panel or a reset): show it in open settings."""
-        if not self.refresh_pending and (self.settings_window or (self.prefs and self.prefs.get_visible())):
+        if not self.refresh_pending and (self.settings_window or (self.prefs and self.prefs.get_mapped())):
             self.refresh_pending = True
             GLib.idle_add(self._refresh_settings)
 
@@ -1165,7 +1169,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
     def refresh_settings(self):
         if self.settings_window:
             self.settings_window.refresh()
-        if self.prefs and self.prefs.get_visible():
+        if self.prefs and self.prefs.get_mapped():
             self.prefs.refresh()
 
     def reset_settings(self):
@@ -1251,6 +1255,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
                             note = _('No album art; ') + fallback
                 elif mode == 'wallpaper':
                     image = colors._path(s['wallpaper_image']) or colors.current_wallpaper()
+                    self.found_wallpaper = image  # shown in settings; looking it up takes a while
                     signature = (mode, style, str(image), image.stat().st_mtime if image else 0)
                     if signature != self.color_signature or force:
                         if image:
@@ -1460,9 +1465,9 @@ class CaptionWindow(Gtk.ApplicationWindow):
             self.updates.stop()
 
     def on_close(self, *args):
-        if self.prefs:
-            self.prefs.destroy()
-            self.prefs = None
+        if self.prefs_window:
+            self.prefs_window.destroy()
+        self.prefs = self.prefs_window = None
         if self.widget:
             self.widget.destroy()
             self.widget = None

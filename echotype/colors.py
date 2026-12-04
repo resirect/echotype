@@ -307,6 +307,10 @@ def _video_wallpaper(home):
 
 
 def _swww(home):
+    # Without a running daemon the query waits about half a second to fail.
+    runtime = Path(os.environ.get('XDG_RUNTIME_DIR') or '/run/user/%d' % os.getuid())
+    if not any(runtime.glob('*swww*')) and not any(runtime.glob('*awww*')):
+        return None
     for line in (_run('swww', 'query') + _run('awww', 'query')).splitlines():
         match = re.search(r'image:\s*(.+)$', line)
         if match and _path(match[1]):
