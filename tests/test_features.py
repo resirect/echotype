@@ -559,3 +559,32 @@ def test_onset_lead_moves_only_times_measured_in_this_run():
     lead = worker.ONSET_LEAD
     assert [round(t + lead, 2) for t, _ in by_body['five six'][2]] == [14.0, 14.4]
     assert by_body['five six'][0] == by_body['five six'][2][0][0]
+
+
+def test_english_model_choice_reaches_the_worker(tmp_path, monkeypatch):
+    import os
+    import pytest
+    pytest.importorskip('gi')
+    from echotype import store
+    from echotype.align import manager, models
+    assert store.DEFAULTS['english_model'] == 'accurate'
+    assert set(models.ENGLISH_MODELS) == {'accurate', 'fast'}
+    assert models.ENGLISH_MODELS['accurate'] == models.ENGLISH
+    monkeypatch.setenv('XDG_CACHE_HOME', str(tmp_path / 'cache'))
+    seen = []
+    read, write = os.pipe()
+
+    class Process:
+        stdout = os.fdopen(read)
+
+    monkeypatch.setattr(manager.subprocess, 'Popen', lambda argv, **kw: seen.append(argv) or Process())
+    for choice, flag in (('accurate', False), ('fast', True)):
+        aligner = manager.AlignManager({'english_model': choice}, lambda *_: None)
+        aligner.available = lambda: True
+        aligner.queue = [{'key': 'k' * 24, 'audio': 'song.flac', 'lyrics': '[00:01.00]words', 'metadata': {},
+                          'mode': 'align', 'only': None, 'cleanup': [], 'queued': 0.0}]
+        aligner._next()
+        assert ('--english-model' in seen[-1]) == flag
+        if flag:
+            assert seen[-1][seen[-1].index('--english-model') + 1] == 'fast'
+    os.close(write)

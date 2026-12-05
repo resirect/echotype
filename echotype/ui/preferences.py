@@ -337,6 +337,13 @@ class SettingsView(Adw.BreakpointBin, Controls):
         self.pack_button.connect('clicked', self.install_pack)
         self.pack_row.add_suffix(self.pack_button)
         align.add(self.pack_row)
+        english = Adw.ComboRow(title=_('English model'), model=Gtk.StringList.new(
+            [_('Accurate · recommended'), _('Fast')]),
+            subtitle=_('Accurate: 1.2 GB, more words on time. Fast: 0.36 GB, quicker without an NVIDIA card.'))
+        self.bind(lambda: english.set_selected(1 if self.s['english_model'] == 'fast' else 0))()
+        english.connect('notify::selected', lambda r, _: self.loading or self.s.set(
+            'english_model', 'fast' if r.get_selected() == 1 else 'accurate'))
+        align.add(english)
         align.add(self.switch(_('Align automatically'), 'auto_align',
                               _('Run on first play of a song with line-timed lyrics')))
         streams = self.switch(_('Align streamed songs'), 'capture_streams',
@@ -585,7 +592,7 @@ class SettingsView(Adw.BreakpointBin, Controls):
         if message:
             self.pack_row.set_subtitle(message)
         elif not python:
-            self.pack_row.set_subtitle(_('Not installed · ~1.5 GB (PyTorch CPU, Demucs, aligner model)'))
+            self.pack_row.set_subtitle(_('Not installed · ~1.2 GB (PyTorch CPU, Demucs) and the English model'))
         elif manager.verified == 'checking' or manager.verified is None:
             manager.available()
             self.pack_row.set_subtitle(_('Checking…'))

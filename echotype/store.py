@@ -66,6 +66,7 @@ DEFAULTS = {
     'sync_check': True,            # measure player latency against the speakers (local files)
     'capture_streams': False,      # record system output to align streamed songs
     'use_gpu': False,              # align on an NVIDIA card when the pack supports it
+    'english_model': 'accurate',   # 'accurate' (HuBERT Large, 1.2 GB) or 'fast' (wav2vec2 Base, 0.36 GB)
     'download_models': False,      # fetch non-English aligner models (~1.2 GB each) when needed
     'transcribe_missing': False,   # Whisper-transcribe local songs that have no lyrics anywhere
     'whisper_model': 'small',

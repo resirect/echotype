@@ -228,7 +228,7 @@ def english_on_disk(bundle):
 
 
 class Aligner:
-    def __init__(self, language='en', allow_download=False, device='cpu'):
+    def __init__(self, language='en', allow_download=False, device='cpu', english='accurate'):
         import torch
         import torchaudio
         self.torch = torch
@@ -242,9 +242,9 @@ class Aligner:
             self.upper = False
             self.accept = ACCEPT_LARGE
         else:
-            bundle = getattr(torchaudio.pipelines, models.ENGLISH)
+            bundle = getattr(torchaudio.pipelines, models.ENGLISH_MODELS.get(english, models.ENGLISH))
             emit('Loading aligner model' if english_on_disk(bundle)
-                 else 'Loading aligner model (first use downloads 1.2 GB)', .45)
+                 else 'Loading aligner model (first use downloads it)', .45)
             self.model = bundle.get_model().eval()
             self.labels = list(bundle.get_labels())
             self.blank, self.normalize, self.upper = 0, False, True
@@ -866,6 +866,7 @@ def main():
     parser.add_argument('--language', default='auto')
     parser.add_argument('--allow-download', action='store_true')
     parser.add_argument('--device', choices=('auto', 'cpu'), default='cpu')
+    parser.add_argument('--english-model', choices=tuple(models.ENGLISH_MODELS), default='accurate')
     parser.add_argument('--only', help='comma-separated body-line indices to re-align')
     parser.add_argument('--transcribe', action='store_true')
     parser.add_argument('--whisper', default='small')
@@ -910,7 +911,7 @@ def main():
         sys.exit(3)
     if not args.transcribe:
         vocals, mix = separate(args.audio, Path(args.workdir) if args.workdir else None, device)
-    aligner = Aligner(language, args.allow_download, device)
+    aligner = Aligner(language, args.allow_download, device, args.english_model)
     if not args.transcribe and plain:
         emit('Placing the lines in the song', .5)
         rows = place_plain(plain, vocals, aligner)

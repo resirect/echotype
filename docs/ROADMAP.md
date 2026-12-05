@@ -131,6 +131,10 @@ Status of the 2.0 rebuild.
   fine-tuned on LibriSpeech): 3.7 points more words within 0.2 s. A 1.2 GB
   download on first use (was 0.36 GB); the word step takes about twice as
   long (on a processor, a 4-minute song went from 99 s to 205 s).
+- English model choice: the first-start screen (beside "Set up word timing")
+  and Word timing → English model offer Accurate (HuBERT Large, default,
+  about 2.4 GB in all) or Fast (wav2vec2 Base, about 1.5 GB). Songs already
+  timed keep their timing; the choice applies to songs timed from then on.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on

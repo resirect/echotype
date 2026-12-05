@@ -735,9 +735,10 @@ class CaptionWindow(Gtk.ApplicationWindow):
                        css_classes=['welcome-card'])
         self.welcome_note = Gtk.Label(
             label=_('Want every word to light up exactly when it is sung? Word timing runs on '
-                  'this computer and needs a one-time 1.5 GB download.'),
+                  'this computer and needs a one-time download.'),
             justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=52)
         card.append(self.welcome_note)
+        card.append(self.build_model_choice())
         self.welcome_button = Gtk.Button(label=_('Set up word timing'), halign=Gtk.Align.CENTER,
                                          css_classes=['suggested-action', 'pill'])
         self.welcome_button.connect('clicked', self.welcome_install)
@@ -746,6 +747,38 @@ class CaptionWindow(Gtk.ApplicationWindow):
         box.append(card)
         box.append(Gtk.Label(label=_('Tab  settings   ·   B  lyrics library   ·   F  fullscreen   ·   Q  quit'),
                              css_classes=['welcome-hints']))
+        return box
+
+    def build_model_choice(self):
+        """Accurate or fast word timing, chosen before the download (the same
+        setting as All settings → Word timing → English model)."""
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, halign=Gtk.Align.CENTER)
+        pair = Gtk.Box(halign=Gtk.Align.CENTER, css_classes=['linked'])
+        accurate = Gtk.ToggleButton(label=_('Accurate'))
+        fast = Gtk.ToggleButton(label=_('Fast'), group=accurate)
+        pair.append(accurate)
+        pair.append(fast)
+        detail = Gtk.Label(justify=Gtk.Justification.CENTER, wrap=True, max_width_chars=52,
+                           css_classes=['welcome-hints'])
+        texts = {'accurate': _('Recommended. About 2.4 GB; more words land exactly on time. '
+                               'Slower on computers without an NVIDIA graphics card.'),
+                 'fast': _('About 1.5 GB and quicker on any computer; a few more words are off.')}
+
+        def show():
+            choice = 'fast' if self.settings['english_model'] == 'fast' else 'accurate'
+            (fast if choice == 'fast' else accurate).set_active(True)
+            detail.set_label(texts[choice])
+
+        def picked(button, choice):
+            if button.get_active() and self.settings['english_model'] != choice:
+                self.settings.set('english_model', choice)
+                detail.set_label(texts[choice])
+        accurate.connect('toggled', picked, 'accurate')
+        fast.connect('toggled', picked, 'fast')
+        show()
+        box.append(pair)
+        box.append(detail)
+        self.welcome_choice = box
         return box
 
     def welcome_install(self, button):

@@ -137,7 +137,12 @@ song itself:
 
 1. Press `Tab`, click **All settings**, open **Word timing** and choose
    **Alignment pack → Install**.
-   This is a one-time download of about 1.5 GB.
+   This is a one-time download of about 2.4 GB with the **Accurate** English
+   model (the default) or 1.5 GB with **Fast**. The first-start screen asks
+   which; **Word timing → English model** changes it later. Accurate places
+   more words exactly on time (see [the roadmap](docs/ROADMAP.md)) and takes
+   about twice as long on a computer without an NVIDIA card. Songs already
+   timed keep their timing when you switch.
 2. From then on, every song with a music file on your computer is timed
    word by word the first time you play it. It runs in the background and
    takes a few minutes per song, longer on slower computers (the lyrics show

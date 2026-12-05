@@ -209,6 +209,8 @@ class AlignManager:
             argv += ['--only', ','.join(map(str, job['only']))]
         if self.settings.get('use_gpu'):
             argv += ['--device', 'auto']
+        if self.settings.get('english_model') == 'fast':
+            argv += ['--english-model', 'fast']
         if self.settings.get('download_models'):
             argv.append('--allow-download')
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
