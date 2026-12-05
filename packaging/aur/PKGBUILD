@@ -15,7 +15,7 @@ optdepends=('gtk4-layer-shell: desktop widget mode'
             'libpulse: record streamed songs for alignment (parec fallback)'
             'xdg-desktop-portal: system accent colour')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('e6e623ba744c7ac4bbc34bc8faf2e3140c412eb70356cd81a71ef3dc87e07d41')
+sha256sums=('7fe110ad7377495d741ca1f9795b2b3ed66d9a5edcd5a712164b1d4f3c26db2e')
 
 build() {
   cd "$pkgname-$pkgver"

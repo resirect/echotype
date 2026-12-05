@@ -1,6 +1,6 @@
 pkgbase = echotype
 	pkgdesc = Live, word-synced lyrics for any MPRIS music player
-	pkgver = 2.3.0
+	pkgver = 2.4.0
 	pkgrel = 1
 	url = https://github.com/resirect/echotype
 	arch = any
@@ -22,7 +22,7 @@ pkgbase = echotype
 	optdepends = gst-plugins-good: record streamed songs for alignment (pulsesrc)
 	optdepends = libpulse: record streamed songs for alignment (parec fallback)
 	optdepends = xdg-desktop-portal: system accent colour
-	source = echotype-2.3.0.tar.gz::https://github.com/resirect/echotype/archive/refs/tags/v2.3.0.tar.gz
-	sha256sums = e6e623ba744c7ac4bbc34bc8faf2e3140c412eb70356cd81a71ef3dc87e07d41
+	source = echotype-2.4.0.tar.gz::https://github.com/resirect/echotype/archive/refs/tags/v2.4.0.tar.gz
+	sha256sums = 7fe110ad7377495d741ca1f9795b2b3ed66d9a5edcd5a712164b1d4f3c26db2e
 
 pkgname = echotype
