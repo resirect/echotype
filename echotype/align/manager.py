@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 from gi.repository import GLib
@@ -165,6 +166,20 @@ class AlignManager:
     def busy_with(self, key):
         return (self.current and self.current['job']['key'] == key) or any(j['key'] == key for j in self.queue)
 
+    def job_state(self, key):
+        """What is being done for *key*: None, or a dict with 'mode' ('align'
+        or 'transcribe'), 'running' (False while queued), the worker's last
+        'stage' and 'progress' (0..1 or None) and when it 'started'."""
+        current = self.current
+        if current and current['job']['key'] == key:
+            return {'mode': current['job']['mode'], 'running': True, 'stage': current['last'],
+                    'progress': current['progress'], 'started': current['started']}
+        for job in self.queue:
+            if job['key'] == key:
+                return {'mode': job['mode'], 'running': False, 'stage': '', 'progress': None,
+                        'started': job['queued']}
+        return None
+
     def submit(self, key, audio, lyrics, metadata, mode='align', only=None, cleanup=()):
         """mode 'align' (lyrics given) or 'transcribe' (lyrics None). ``only``:
         body-line indices to re-align, keeping the rest. ``cleanup``: paths
@@ -173,7 +188,7 @@ class AlignManager:
             return False
         self.queue.append({'key': key, 'audio': str(audio), 'lyrics': lyrics, 'metadata': metadata,
                            'mode': mode, 'only': sorted(only) if only else None,
-                           'cleanup': [str(p) for p in cleanup]})
+                           'cleanup': [str(p) for p in cleanup], 'queued': time.monotonic()})
         self._next()
         return True
 
@@ -199,7 +214,7 @@ class AlignManager:
         process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
                                    preexec_fn=lambda: os.nice(10), env={**os.environ, 'PYTHONUNBUFFERED': '1'})
         self.current = {'job': job, 'process': process, 'tmp': tmp, 'last': '', 'missing': None,
-                        'work': work}
+                        'work': work, 'progress': None, 'started': time.monotonic()}
         channel = GLib.IOChannel.unix_new(process.stdout.fileno())
         GLib.io_add_watch(channel, GLib.PRIORITY_DEFAULT, GLib.IOCondition.IN | GLib.IOCondition.HUP,
                           self._readable)
@@ -213,6 +228,8 @@ class AlignManager:
             try:
                 event = json.loads(line)
                 current['last'] = event.get('stage', '')
+                if event.get('progress') is not None:
+                    current['progress'] = float(event['progress'])
                 if event.get('missing'):
                     current['missing'] = event['missing']
                     current['unavailable'] = bool(event.get('unavailable'))

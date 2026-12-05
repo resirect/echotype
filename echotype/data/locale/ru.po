@@ -9,27 +9,27 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
 
-#: echotype/align/manager.py:142
+#: echotype/align/manager.py:143
 msgid "Downloading graphics card support (about 3 GB)"
 msgstr "Загрузка поддержки видеокарты (около 3 ГБ)"
 
-#: echotype/align/manager.py:140
+#: echotype/align/manager.py:141
 msgid "Install \"uv\" or Python 3.10–3.12 first."
 msgstr "Сначала установите «uv» или Python 3.10–3.12."
 
-#: echotype/align/manager.py:143
+#: echotype/align/manager.py:144
 msgid "Updating the pack"
 msgstr "Обновление пакета"
 
-#: echotype/align/manager.py:144
+#: echotype/align/manager.py:145
 msgid "Creating environment"
 msgstr "Создание окружения"
 
-#: echotype/align/manager.py:144
+#: echotype/align/manager.py:145
 msgid "Installing PyTorch (CPU, ~800 MB download)"
 msgstr "Установка PyTorch (CPU, загрузка ~800 МБ)"
 
-#: echotype/align/manager.py:145
+#: echotype/align/manager.py:146
 msgid "Installing Demucs and Whisper"
 msgstr "Установка Demucs и Whisper"
 
@@ -49,7 +49,7 @@ msgstr "Заданный цвет"
 msgid "Album art"
 msgstr "Обложка альбома"
 
-#: echotype/colors.py:23 echotype/ui/quick.py:24
+#: echotype/colors.py:23 echotype/ui/controls.py:21
 msgid "Wallpaper"
 msgstr "Обои"
 
@@ -101,43 +101,99 @@ msgstr "Текст не найден"
 msgid "Lyrics without timing · open the EchoType window to time them"
 msgstr "Текст без тайминга · откройте окно EchoType, чтобы расставить его"
 
-#: echotype/tui.py:123 echotype/ui/quick.py:126
+#: echotype/tui.py:123 echotype/ui/quick.py:117
 msgid "Nothing is playing"
 msgstr "Ничего не играет"
 
-#: echotype/tui.py:256 echotype/ui/window.py:353
+#: echotype/tui.py:256 echotype/ui/window.py:361
 msgid "Instrumental"
 msgstr "Инструментал"
 
-#: echotype/tui.py:273 echotype/ui/library.py:18 echotype/ui/window.py:375
+#: echotype/tui.py:273 echotype/ui/library.py:18 echotype/ui/window.py:383
 msgid "word timing"
 msgstr "тайминг слов"
 
-#: echotype/tui.py:273 echotype/ui/library.py:18 echotype/ui/window.py:375
+#: echotype/tui.py:273 echotype/ui/library.py:18 echotype/ui/window.py:383
 msgid "mixed timing"
 msgstr "смешанный тайминг"
 
-#: echotype/tui.py:274 echotype/ui/library.py:18 echotype/ui/window.py:375
+#: echotype/tui.py:274 echotype/ui/library.py:18 echotype/ui/window.py:383
 msgid "line timing"
 msgstr "тайминг строк"
 
-#: echotype/ui/controls.py:181
+#: echotype/ui/controls.py:21
+msgid "Cover"
+msgstr "Обложка"
+
+#: echotype/ui/controls.py:21
+msgid "Accent"
+msgstr "Акцент"
+
+#: echotype/ui/controls.py:17
+msgid "Silver"
+msgstr "Серебристый"
+
+#: echotype/ui/controls.py:17
+msgid "White"
+msgstr "Белый"
+
+#: echotype/ui/controls.py:17
+msgid "Yellow"
+msgstr "Жёлтый"
+
+#: echotype/ui/controls.py:18
+msgid "Sky blue"
+msgstr "Голубой"
+
+#: echotype/ui/controls.py:18
+msgid "Pink"
+msgstr "Розовый"
+
+#: echotype/ui/controls.py:18
+msgid "Mint"
+msgstr "Мятный"
+
+#: echotype/ui/controls.py:230
+msgid "whole line"
+msgstr "вся строка"
+
+#: echotype/ui/controls.py:186
 msgid "This song (seconds)"
 msgstr "Эта песня (секунды)"
 
-#: echotype/ui/controls.py:182 echotype/ui/quick.py:316
+#: echotype/ui/controls.py:187 echotype/ui/quick.py:188
 msgid "Keys [ and ]; for songs that are off by their own amount"
 msgstr "Клавиши [ и ]; для песен со своим отдельным сдвигом"
 
-#: echotype/ui/controls.py:189 echotype/ui/quick.py:312
+#: echotype/ui/controls.py:194 echotype/ui/quick.py:184
 msgid "Keys ( and ); for a player that is always early or late"
 msgstr "Клавиши ( и ); для плеера, который всегда спешит или отстаёт"
 
-#: echotype/ui/controls.py:191
+#: echotype/ui/controls.py:229
+msgid "BIG WORDS"
+msgstr "КРУПНО"
+
+#: echotype/ui/controls.py:259
+msgid "Pick a colour"
+msgstr "Выбрать цвет"
+
+#: echotype/ui/controls.py:204 echotype/ui/window.py:1081
+msgid "A few big words"
+msgstr "Крупные слова"
+
+#: echotype/ui/controls.py:204
+msgid "Whole line, karaoke"
+msgstr "Строка, караоке"
+
+#: echotype/ui/controls.py:205 echotype/ui/preferences.py:217
+msgid "Caption style (K)"
+msgstr "Стиль текста (K)"
+
+#: echotype/ui/controls.py:196
 msgid "This player (seconds)"
 msgstr "Этот плеер (секунды)"
 
-#: echotype/ui/controls.py:191
+#: echotype/ui/controls.py:196
 msgid "This player: %s (seconds)"
 msgstr "Плеер %s (секунды)"
 
@@ -209,7 +265,7 @@ msgstr "Исправить тайминг"
 msgid " · re-align needs the audio"
 msgstr " · нужен звук"
 
-#: echotype/ui/library.py:108 echotype/ui/preferences.py:677 echotype/ui/statspanel.py:74
+#: echotype/ui/library.py:108 echotype/ui/preferences.py:672 echotype/ui/statspanel.py:74
 msgid "Cancel"
 msgstr "Отмена"
 
@@ -309,11 +365,11 @@ msgstr "Большой вертикальный 9:16 · 540 × 960"
 msgid "Look"
 msgstr "Вид"
 
-#: echotype/ui/preferences.py:30 echotype/ui/preferences.py:260
+#: echotype/ui/preferences.py:30 echotype/ui/preferences.py:266
 msgid "Window"
 msgstr "Окно"
 
-#: echotype/ui/preferences.py:31 echotype/ui/quick.py:304
+#: echotype/ui/preferences.py:31 echotype/ui/quick.py:176
 msgid "Sync"
 msgstr "Синхронизация"
 
@@ -329,667 +385,603 @@ msgstr "Тексты"
 msgid "Sharing"
 msgstr "Трансляция"
 
-#: echotype/ui/preferences.py:35 echotype/ui/preferences.py:478
+#: echotype/ui/preferences.py:35 echotype/ui/preferences.py:484
 msgid "General"
 msgstr "Общие"
 
-#: echotype/ui/preferences.py:192
+#: echotype/ui/preferences.py:205
 msgid "Search"
 msgstr "Поиск"
 
-#: echotype/ui/preferences.py:204 echotype/ui/quick.py:166
-msgid "Caption style (K)"
-msgstr "Стиль текста (K)"
-
-#: echotype/ui/preferences.py:206
+#: echotype/ui/preferences.py:218
 msgid "Words per caption"
 msgstr "Слов на экране"
 
-#: echotype/ui/preferences.py:206
+#: echotype/ui/preferences.py:218
 msgid "Keys 1 · 2 · 3"
 msgstr "Клавиши 1 · 2 · 3"
 
-#: echotype/ui/preferences.py:228
-msgid "Colour style"
-msgstr "Стиль цвета"
-
-#: echotype/ui/preferences.py:248
-msgid "(MUSIC) size"
-msgstr "Размер (МУЗЫКА)"
-
-#: echotype/ui/preferences.py:303
-msgid "Check sync with the speakers"
-msgstr "Сверять синхронизацию со звуком"
-
-#: echotype/ui/preferences.py:304
-msgid "After play, seek or a new song, listens to the sound output for 4 s and matches it with the song file to correct players that report their position early or late. Kept in memory only."
-msgstr "После запуска, перемотки или смены песни 4 с слушает звуковой выход и сравнивает его с файлом песни, чтобы поправить плееры, которые сообщают позицию раньше или позже. Записанное хранится только в памяти."
-
-#: echotype/ui/preferences.py:336
-msgid "Align streamed songs"
-msgstr "Выравнивать песни из сети"
-
-#: echotype/ui/preferences.py:337
-msgid "Records the system sound output while a streamed song (Spotify, browser) plays, then aligns it. Other sounds playing at the time end up in the recording; it stays on this computer and is deleted after alignment."
-msgstr "Записывает звук системы, пока играет песня из сети (Spotify, браузер), а потом выравнивает её. Другие звуки в это время тоже попадут в запись; она остаётся на этом компьютере и удаляется после выравнивания."
-
-#: echotype/ui/preferences.py:437
-msgid "Port"
-msgstr "Порт"
-
-#: echotype/ui/preferences.py:438
-msgid "Change it only if another program uses this one"
-msgstr "Меняйте, только если этот порт занят другой программой"
-
-#: echotype/ui/preferences.py:546 echotype/ui/window.py:1444
-msgid "Copied"
-msgstr "Скопировано"
-
-#: echotype/ui/preferences.py:678
-msgid "Reset"
-msgstr "Сбросить"
-
-#: echotype/ui/preferences.py:47
-msgid "EchoType settings"
-msgstr "Настройки EchoType"
-
-#: echotype/ui/preferences.py:59
-msgid "Search settings"
-msgstr "Поиск настроек"
-
-#: echotype/ui/preferences.py:203 echotype/ui/quick.py:161
-msgid "Captions"
-msgstr "Текст"
-
-#: echotype/ui/preferences.py:210 echotype/ui/preferences.py:433 echotype/ui/quick.py:183
-msgid "Text height"
-msgstr "Высота текста"
-
-#: echotype/ui/preferences.py:211
-msgid "Letter width"
-msgstr "Ширина букв"
-
-#: echotype/ui/preferences.py:212
-msgid "Font"
-msgstr "Шрифт"
-
-#: echotype/ui/preferences.py:222 echotype/ui/quick.py:224
-msgid "Colour"
-msgstr "Цвет"
-
-#: echotype/ui/preferences.py:223
+#: echotype/ui/preferences.py:235
 msgid "Colour from"
 msgstr "Цвет"
 
-#: echotype/ui/preferences.py:232
+#: echotype/ui/preferences.py:237
+msgid "Colour style"
+msgstr "Стиль цвета"
+
+#: echotype/ui/preferences.py:254
+msgid "(MUSIC) size"
+msgstr "Размер (МУЗЫКА)"
+
+#: echotype/ui/preferences.py:309
+msgid "Check sync with the speakers"
+msgstr "Сверять синхронизацию со звуком"
+
+#: echotype/ui/preferences.py:310
+msgid "After play, seek or a new song, listens to the sound output for 4 s and matches it with the song file to correct players that report their position early or late. Kept in memory only."
+msgstr "После запуска, перемотки или смены песни 4 с слушает звуковой выход и сравнивает его с файлом песни, чтобы поправить плееры, которые сообщают позицию раньше или позже. Записанное хранится только в памяти."
+
+#: echotype/ui/preferences.py:342
+msgid "Align streamed songs"
+msgstr "Выравнивать песни из сети"
+
+#: echotype/ui/preferences.py:343
+msgid "Records the system sound output while a streamed song (Spotify, browser) plays, then aligns it. Other sounds playing at the time end up in the recording; it stays on this computer and is deleted after alignment."
+msgstr "Записывает звук системы, пока играет песня из сети (Spotify, браузер), а потом выравнивает её. Другие звуки в это время тоже попадут в запись; она остаётся на этом компьютере и удаляется после выравнивания."
+
+#: echotype/ui/preferences.py:443
+msgid "Port"
+msgstr "Порт"
+
+#: echotype/ui/preferences.py:444
+msgid "Change it only if another program uses this one"
+msgstr "Меняйте, только если этот порт занят другой программой"
+
+#: echotype/ui/preferences.py:552 echotype/ui/window.py:1495
+msgid "Copied"
+msgstr "Скопировано"
+
+#: echotype/ui/preferences.py:673
+msgid "Reset"
+msgstr "Сбросить"
+
+#: echotype/ui/preferences.py:64
+msgid "Search settings"
+msgstr "Поиск настроек"
+
+#: echotype/ui/preferences.py:216 echotype/ui/quick.py:152
+msgid "Captions"
+msgstr "Текст"
+
+#: echotype/ui/preferences.py:222 echotype/ui/preferences.py:439 echotype/ui/quick.py:156
+msgid "Text height"
+msgstr "Высота текста"
+
+#: echotype/ui/preferences.py:223
+msgid "Letter width"
+msgstr "Ширина букв"
+
+#: echotype/ui/preferences.py:224
+msgid "Font"
+msgstr "Шрифт"
+
+#: echotype/ui/preferences.py:234 echotype/ui/quick.py:47
+msgid "Colour"
+msgstr "Цвет"
+
+#: echotype/ui/preferences.py:241
 msgid "Wallpaper image"
 msgstr "Изображение обоев"
 
-#: echotype/ui/preferences.py:233
+#: echotype/ui/preferences.py:242
 msgid "Choose…"
 msgstr "Выбрать…"
 
-#: echotype/ui/preferences.py:236
+#: echotype/ui/preferences.py:245
 msgid "Detect the desktop wallpaper again"
 msgstr "Определить обои заново"
 
-#: echotype/ui/preferences.py:241
-msgid "Text colour"
-msgstr "Цвет текста"
-
-#: echotype/ui/preferences.py:247
+#: echotype/ui/preferences.py:253
 msgid "On screen"
 msgstr "На экране"
 
-#: echotype/ui/preferences.py:248
+#: echotype/ui/preferences.py:254
 msgid "% of caption height"
 msgstr "% от высоты текста"
 
-#: echotype/ui/preferences.py:249
+#: echotype/ui/preferences.py:255
 msgid "Show (MUSIC) in instrumental breaks"
 msgstr "Показывать (МУЗЫКА) в проигрышах"
 
-#: echotype/ui/preferences.py:252 echotype/ui/quick.py:195
+#: echotype/ui/preferences.py:258 echotype/ui/quick.py:168
 msgid "Second line (Y)"
 msgstr "Вторая строка (Y)"
 
-#: echotype/ui/preferences.py:254
+#: echotype/ui/preferences.py:260
 msgid "Show play button and timer"
 msgstr "Показывать кнопку и время"
 
-#: echotype/ui/preferences.py:254
+#: echotype/ui/preferences.py:260
 msgid "Key V"
 msgstr "Клавиша V"
 
-#: echotype/ui/preferences.py:261
+#: echotype/ui/preferences.py:267
 msgid "Background opacity"
 msgstr "Непрозрачность фона"
 
-#: echotype/ui/preferences.py:262
+#: echotype/ui/preferences.py:268
 msgid "Window size"
 msgstr "Размер окна"
 
-#: echotype/ui/preferences.py:263
+#: echotype/ui/preferences.py:269
 msgid "Tiling window managers may keep their own size; float the window or use fullscreen (F) there."
 msgstr "Тайловые оконные менеджеры могут задавать свой размер; сделайте окно плавающим или используйте полный экран (F)."
 
-#: echotype/ui/preferences.py:273
+#: echotype/ui/preferences.py:279
 msgid "Widget"
 msgstr "Виджет"
 
-#: echotype/ui/preferences.py:274
+#: echotype/ui/preferences.py:280
 msgid "A borderless strip with only the words. Double-click or right-click it to come back to the window; scroll over it to resize."
 msgstr "Полоса без рамки, только текст. Двойной щелчок или правая кнопка — вернуться к окну; колесо мыши меняет размер."
 
-#: echotype/ui/preferences.py:279
+#: echotype/ui/preferences.py:285
 msgid "Show as widget (W)"
 msgstr "Показать как виджет (W)"
 
-#: echotype/ui/preferences.py:282
+#: echotype/ui/preferences.py:288
 msgid "Layer"
 msgstr "Слой"
 
-#: echotype/ui/preferences.py:283 echotype/ui/preferences.py:431
+#: echotype/ui/preferences.py:289 echotype/ui/preferences.py:437
 msgid "Position"
 msgstr "Положение"
 
-#: echotype/ui/preferences.py:284
+#: echotype/ui/preferences.py:290
 msgid "Width"
 msgstr "Ширина"
 
-#: echotype/ui/preferences.py:285
+#: echotype/ui/preferences.py:291
 msgid "Height"
 msgstr "Высота"
 
-#: echotype/ui/preferences.py:286
+#: echotype/ui/preferences.py:292
 msgid "Distance from the edge"
 msgstr "Отступ от края"
 
-#: echotype/ui/preferences.py:287
+#: echotype/ui/preferences.py:293
 msgid "Backdrop opacity"
 msgstr "Непрозрачность подложки"
 
-#: echotype/ui/preferences.py:293
+#: echotype/ui/preferences.py:299
 msgid "Offset"
 msgstr "Сдвиг"
 
-#: echotype/ui/preferences.py:293
+#: echotype/ui/preferences.py:299
 msgid "Positive values show lyrics later. Use the global offset for audio latency (Bluetooth ≈ +0.2 s). Keys: [ and ] nudge the current song, ( and ) the current player, { and } every song."
 msgstr "Положительные значения показывают текст позже. Общий сдвиг — для задержки звука (Bluetooth ≈ +0,2 с). Клавиши: [ и ] — текущая песня, ( и ) — текущий плеер, { и } — все песни."
 
-#: echotype/ui/preferences.py:296
+#: echotype/ui/preferences.py:302
 msgid "Global offset (seconds)"
 msgstr "Общий сдвиг (секунды)"
 
-#: echotype/ui/preferences.py:297
+#: echotype/ui/preferences.py:303
 msgid "Every song. + if the words come too early, − if too late"
 msgstr "Для всех песен. + если текст спешит, − если отстаёт"
 
-#: echotype/ui/preferences.py:302
+#: echotype/ui/preferences.py:308
 msgid "Speaker check"
 msgstr "Проверка по звуку"
 
-#: echotype/ui/preferences.py:313 echotype/ui/quick.py:313
+#: echotype/ui/preferences.py:319 echotype/ui/quick.py:185
 msgid "Player"
 msgstr "Плеер"
 
-#: echotype/ui/preferences.py:313
+#: echotype/ui/preferences.py:319
 msgid "EchoType follows any MPRIS player."
 msgstr "EchoType работает с любым плеером MPRIS."
 
-#: echotype/ui/preferences.py:314
+#: echotype/ui/preferences.py:320
 msgid "Follow"
 msgstr "Следить за"
 
-#: echotype/ui/preferences.py:325
+#: echotype/ui/preferences.py:331
 msgid "Word alignment"
 msgstr "Выравнивание слов"
 
-#: echotype/ui/preferences.py:326
+#: echotype/ui/preferences.py:332
 msgid "When only line timing exists, EchoType separates the vocals and aligns every word on this computer, once per song (a few minutes the first time, at low priority). Nothing is uploaded."
 msgstr "Если есть только тайминг строк, EchoType выделяет вокал и выравнивает каждое слово на этом компьютере, один раз для каждой песни (в первый раз несколько минут, с низким приоритетом). Ничего не отправляется в интернет."
 
-#: echotype/ui/preferences.py:329
+#: echotype/ui/preferences.py:335
 msgid "Alignment pack"
 msgstr "Пакет выравнивания"
 
-#: echotype/ui/preferences.py:330 echotype/ui/preferences.py:599
+#: echotype/ui/preferences.py:336 echotype/ui/preferences.py:605
 msgid "Install"
 msgstr "Установить"
 
-#: echotype/ui/preferences.py:334
+#: echotype/ui/preferences.py:340
 msgid "Align automatically"
 msgstr "Выравнивать автоматически"
 
-#: echotype/ui/preferences.py:335
+#: echotype/ui/preferences.py:341
 msgid "Run on first play of a song with line-timed lyrics"
 msgstr "При первом запуске песни с таймингом строк"
 
-#: echotype/ui/preferences.py:345
+#: echotype/ui/preferences.py:351
 msgid "Time my music folder in advance"
 msgstr "Заранее обработать папку с музыкой"
 
-#: echotype/ui/preferences.py:346
+#: echotype/ui/preferences.py:352
 msgid "Songs not played yet are timed one at a time while EchoType is open, only on mains power. Looks up lyrics for them like when they are played."
 msgstr "Ещё не игравшие песни обрабатываются по одной, пока EchoType открыт, и только от сети. Тексты для них ищутся так же, как при воспроизведении."
 
-#: echotype/ui/preferences.py:351
+#: echotype/ui/preferences.py:357
 msgid "Songs without lyrics"
 msgstr "Песни без текста"
 
-#: echotype/ui/preferences.py:352
+#: echotype/ui/preferences.py:358
 msgid "Whisper can write lyrics for a song no source has, from its vocals. Expect mistakes; fix them with the library (B)."
 msgstr "Whisper может записать текст песни по вокалу, если его нет ни в одном источнике. Будут ошибки; исправляйте их в библиотеке (B)."
 
-#: echotype/ui/preferences.py:354
+#: echotype/ui/preferences.py:360
 msgid "Transcribe automatically"
 msgstr "Распознавать автоматически"
 
-#: echotype/ui/preferences.py:355
+#: echotype/ui/preferences.py:361
 msgid "Only for songs with no lyrics anywhere. Press A to do it once."
 msgstr "Только для песен, текста которых нигде нет. Нажмите A, чтобы распознать один раз."
 
-#: echotype/ui/preferences.py:356
+#: echotype/ui/preferences.py:362
 msgid "Transcription model"
 msgstr "Модель распознавания"
 
-#: echotype/ui/preferences.py:358
+#: echotype/ui/preferences.py:364
 msgid "Downloaded on first use (150 MB – 1.5 GB)"
 msgstr "Скачивается при первом использовании (150 МБ – 1,5 ГБ)"
 
-#: echotype/ui/preferences.py:366
+#: echotype/ui/preferences.py:372
 msgid "Advanced"
 msgstr "Дополнительно"
 
-#: echotype/ui/preferences.py:367
+#: echotype/ui/preferences.py:373
 msgid "Models and graphics card"
 msgstr "Модели и видеокарта"
 
-#: echotype/ui/preferences.py:368
+#: echotype/ui/preferences.py:374
 msgid "Use the NVIDIA graphics card"
 msgstr "Использовать видеокарту NVIDIA"
 
-#: echotype/ui/preferences.py:371
+#: echotype/ui/preferences.py:377
 msgid "Add"
 msgstr "Добавить"
 
-#: echotype/ui/preferences.py:376
+#: echotype/ui/preferences.py:382
 msgid "Download language models when needed"
 msgstr "Скачивать языковые модели при необходимости"
 
-#: echotype/ui/preferences.py:377
+#: echotype/ui/preferences.py:383
 msgid "Non-English lyrics (Russian, Japanese, Korean, Greek, Arabic, …) need a model for that language, about 1.2 GB each, from Hugging Face."
 msgstr "Для текстов не на английском (русский, японский, корейский, греческий, арабский, …) нужна модель этого языка, около 1,2 ГБ каждая, с Hugging Face."
 
-#: echotype/ui/preferences.py:387
+#: echotype/ui/preferences.py:393
 msgid "Lyrics sources"
 msgstr "Источники текстов"
 
-#: echotype/ui/preferences.py:388
+#: echotype/ui/preferences.py:394
 msgid "Order: your library → .lrc/.ttml/.txt beside the audio file → LRCLIB. Only title, artist, album and length are sent."
 msgstr "Порядок: ваша библиотека → .lrc/.ttml/.txt рядом с аудиофайлом → LRCLIB. Отправляются только название, исполнитель, альбом и длительность."
 
-#: echotype/ui/preferences.py:391
+#: echotype/ui/preferences.py:397
 msgid "Community sources (unofficial)"
 msgstr "Сторонние источники (неофициальные)"
 
-#: echotype/ui/preferences.py:392
+#: echotype/ui/preferences.py:398
 msgid "Also ask NetEase and Better Lyrics, which often have word timing. These are unofficial endpoints: they can break, and song info goes to their servers."
 msgstr "Также искать в NetEase и Better Lyrics, где часто есть тайминг слов. Это неофициальные сервисы: они могут перестать работать, а данные о песне уходят на их серверы."
 
-#: echotype/ui/preferences.py:395 echotype/ui/window.py:59
+#: echotype/ui/preferences.py:401 echotype/ui/window.py:59
 msgid "Library"
 msgstr "Библиотека"
 
-#: echotype/ui/preferences.py:396
+#: echotype/ui/preferences.py:402
 msgid "Browse lyrics library (B)"
 msgstr "Библиотека текстов (B)"
 
-#: echotype/ui/preferences.py:399
+#: echotype/ui/preferences.py:405
 msgid "Open lyrics library folder"
 msgstr "Открыть папку библиотеки текстов"
 
-#: echotype/ui/preferences.py:414
+#: echotype/ui/preferences.py:420
 msgid "OBS overlay"
 msgstr "Оверлей для OBS"
 
-#: echotype/ui/preferences.py:415
+#: echotype/ui/preferences.py:421
 msgid "The words on a transparent background, as a page for an OBS browser source. Only this computer can open it, and it gets no song titles."
 msgstr "Текст на прозрачном фоне — страница для источника «Браузер» в OBS. Открыть её можно только на этом компьютере, названия песен ей не передаются."
 
-#: echotype/ui/preferences.py:418
+#: echotype/ui/preferences.py:424
 msgid "Overlay for OBS"
 msgstr "Оверлей для OBS"
 
-#: echotype/ui/preferences.py:421
+#: echotype/ui/preferences.py:427
 msgid "Copy"
 msgstr "Скопировать"
 
-#: echotype/ui/preferences.py:424
+#: echotype/ui/preferences.py:430
 msgid "Open in the browser"
 msgstr "Открыть в браузере"
 
-#: echotype/ui/preferences.py:435
+#: echotype/ui/preferences.py:441
 msgid "Shadow under the words"
 msgstr "Тень под текстом"
 
-#: echotype/ui/preferences.py:449
+#: echotype/ui/preferences.py:455
 msgid "Discord status"
 msgstr "Статус в Discord"
 
-#: echotype/ui/preferences.py:450
+#: echotype/ui/preferences.py:456
 msgid "Shows the song you are listening to in your Discord profile, through the Discord app on this computer. Song titles and artists go to Discord. Needs an application ID: create an application named EchoType at discord.com/developers/applications and paste its Application ID here."
 msgstr "Показывает песню, которую вы слушаете, в профиле Discord через приложение Discord на этом компьютере. Названия песен и исполнители передаются в Discord. Нужен ID приложения: создайте приложение с именем EchoType на discord.com/developers/applications и вставьте сюда его Application ID."
 
-#: echotype/ui/preferences.py:454
+#: echotype/ui/preferences.py:460
 msgid "Show in Discord status"
 msgstr "Показывать в статусе Discord"
 
-#: echotype/ui/preferences.py:455
+#: echotype/ui/preferences.py:461
 msgid "Discord application ID"
 msgstr "ID приложения Discord"
 
-#: echotype/ui/preferences.py:471
+#: echotype/ui/preferences.py:477
 msgid "Show the line being sung"
 msgstr "Показывать текущую строку"
 
-#: echotype/ui/preferences.py:472
+#: echotype/ui/preferences.py:478
 msgid "Instead of the artist; updated every few seconds"
 msgstr "Вместо исполнителя; обновляется раз в несколько секунд"
 
-#: echotype/ui/preferences.py:480
+#: echotype/ui/preferences.py:486
 msgid "Language"
 msgstr "Язык"
 
-#: echotype/ui/preferences.py:494
+#: echotype/ui/preferences.py:500
 msgid "Check for updates"
 msgstr "Проверять обновления"
 
-#: echotype/ui/preferences.py:495
+#: echotype/ui/preferences.py:501
 msgid "Shows a note when a new version is out. Asks GitHub for the latest version number about once a day; Flatpak installs also use Flatpak's own update check."
 msgstr "Сообщает о выходе новой версии. Примерно раз в день спрашивает у GitHub номер последней версии; при установке через Flatpak также работает проверка самого Flatpak."
 
-#: echotype/ui/preferences.py:498 echotype/ui/statspanel.py:56
+#: echotype/ui/preferences.py:504 echotype/ui/statspanel.py:56
 msgid "Keep listening stats"
 msgstr "Вести статистику прослушивания"
 
-#: echotype/ui/preferences.py:499 echotype/ui/statspanel.py:55
+#: echotype/ui/preferences.py:505 echotype/ui/statspanel.py:55
 msgid "Kept only on this computer, never sent anywhere."
 msgstr "Хранится только на этом компьютере и никуда не отправляется."
 
-#: echotype/ui/preferences.py:500
+#: echotype/ui/preferences.py:506
 msgid "Listening stats (I)"
 msgstr "Статистика прослушивания (I)"
 
-#: echotype/ui/preferences.py:506
+#: echotype/ui/preferences.py:512
 msgid "Copy debug info"
 msgstr "Скопировать отладочную информацию"
 
-#: echotype/ui/preferences.py:509
+#: echotype/ui/preferences.py:515
 msgid "Open log folder"
 msgstr "Открыть папку журнала"
 
-#: echotype/ui/preferences.py:513
+#: echotype/ui/preferences.py:519
 msgid "Reset all settings"
 msgstr "Сбросить все настройки"
 
-#: echotype/ui/preferences.py:529
+#: echotype/ui/preferences.py:535
 msgid "In OBS: Sources → + → Browser, paste this address, width and height as your canvas"
 msgstr "В OBS: Источники → + → Браузер, вставьте этот адрес, ширину и высоту как у сцены"
 
-#: echotype/ui/preferences.py:554
+#: echotype/ui/preferences.py:560
 msgid "Whichever is playing"
 msgstr "Тот, что играет"
 
-#: echotype/ui/preferences.py:596
+#: echotype/ui/preferences.py:602
 msgid "Much faster word timing; falls back to the processor when the card is busy"
 msgstr "Намного быстрее; если видеокарта занята, работает на процессоре"
 
-#: echotype/ui/preferences.py:597
+#: echotype/ui/preferences.py:603
 msgid "Needs a PyTorch with CUDA: about 3 GB to download"
 msgstr "Нужен PyTorch с CUDA: около 3 ГБ загрузки"
 
-#: echotype/ui/preferences.py:599 echotype/ui/preferences.py:618 echotype/ui/window.py:1404
+#: echotype/ui/preferences.py:605 echotype/ui/preferences.py:624 echotype/ui/window.py:1455
 msgid "Update"
 msgstr "Обновить"
 
-#: echotype/ui/preferences.py:650
+#: echotype/ui/preferences.py:645
 msgid "Choose an image"
 msgstr "Выберите изображение"
 
-#: echotype/ui/preferences.py:651
+#: echotype/ui/preferences.py:646
 msgid "Images"
 msgstr "Изображения"
 
-#: echotype/ui/preferences.py:675
+#: echotype/ui/preferences.py:670
 msgid "Reset all settings?"
 msgstr "Сбросить все настройки?"
 
-#: echotype/ui/preferences.py:676
+#: echotype/ui/preferences.py:671
 msgid "Offsets for songs and players and the alignment pack are kept."
 msgstr "Сдвиги песен и плееров и пакет выравнивания сохранятся."
 
-#: echotype/ui/preferences.py:89 echotype/ui/preferences.py:58
+#: echotype/ui/preferences.py:94 echotype/ui/preferences.py:63
 msgid "Settings"
 msgstr "Настройки"
 
-#: echotype/ui/preferences.py:185
+#: echotype/ui/preferences.py:198
 msgid "Nothing found for “%s”"
 msgstr "Ничего не найдено по запросу «%s»"
 
-#: echotype/ui/preferences.py:205 echotype/ui/quick.py:165 echotype/ui/window.py:1033
-msgid "A few big words"
-msgstr "Крупные слова"
-
-#: echotype/ui/preferences.py:205 echotype/ui/quick.py:165
-msgid "Whole line, karaoke"
-msgstr "Строка, караоке"
-
-#: echotype/ui/preferences.py:210
+#: echotype/ui/preferences.py:222
 msgid "% of window height"
 msgstr "% от высоты окна"
 
-#: echotype/ui/preferences.py:434
+#: echotype/ui/preferences.py:440
 msgid "% of the browser source height"
 msgstr "% от высоты источника в OBS"
 
-#: echotype/ui/preferences.py:490
+#: echotype/ui/preferences.py:496
 msgid "Restart EchoType to use it"
 msgstr "Перезапустите EchoType, чтобы применить"
 
-#: echotype/ui/preferences.py:527
+#: echotype/ui/preferences.py:533
 msgid "Could not start: %s. Try another port."
 msgstr "Не удалось запустить: %s. Попробуйте другой порт."
 
-#: echotype/ui/preferences.py:582
+#: echotype/ui/preferences.py:588
 msgid "Not installed · ~1.5 GB (PyTorch CPU, Demucs, aligner model)"
 msgstr "Не установлен · ~1,5 ГБ (PyTorch CPU, Demucs, модель выравнивания)"
 
-#: echotype/ui/preferences.py:606
+#: echotype/ui/preferences.py:612
 msgid "Failed: "
 msgstr "Ошибка: "
 
-#: echotype/ui/preferences.py:647
+#: echotype/ui/preferences.py:642
 msgid "Not detected on this desktop · choose an image"
 msgstr "Не удалось определить на этом рабочем столе · выберите изображение"
 
-#: echotype/ui/preferences.py:253 echotype/ui/quick.py:188
+#: echotype/ui/preferences.py:259 echotype/ui/quick.py:161
 msgid "Off"
 msgstr "Выкл."
 
-#: echotype/ui/preferences.py:253 echotype/ui/quick.py:188 echotype/ui/window.py:827
+#: echotype/ui/preferences.py:259 echotype/ui/quick.py:161 echotype/ui/window.py:836
 msgid "Translation"
 msgstr "Перевод"
 
-#: echotype/ui/preferences.py:253 echotype/ui/quick.py:188 echotype/ui/window.py:827
+#: echotype/ui/preferences.py:259 echotype/ui/quick.py:161 echotype/ui/window.py:836
 msgid "Romanized"
 msgstr "Латиницей"
 
-#: echotype/ui/preferences.py:357
+#: echotype/ui/preferences.py:363
 msgid "Base · fastest"
 msgstr "Base · быстрая"
 
-#: echotype/ui/preferences.py:357
+#: echotype/ui/preferences.py:363
 msgid "Small · balanced"
 msgstr "Small · средняя"
 
-#: echotype/ui/preferences.py:357
+#: echotype/ui/preferences.py:363
 msgid "Medium · best, slow"
 msgstr "Medium · точная"
 
-#: echotype/ui/preferences.py:432 echotype/ui/widget.py:24
+#: echotype/ui/preferences.py:438 echotype/ui/widget.py:24
 msgid "Bottom"
 msgstr "Снизу"
 
-#: echotype/ui/preferences.py:432 echotype/ui/widget.py:24
+#: echotype/ui/preferences.py:438 echotype/ui/widget.py:24
 msgid "Centre"
 msgstr "По центру"
 
-#: echotype/ui/preferences.py:432 echotype/ui/widget.py:24
+#: echotype/ui/preferences.py:438 echotype/ui/widget.py:24
 msgid "Top"
 msgstr "Сверху"
 
-#: echotype/ui/preferences.py:585
+#: echotype/ui/preferences.py:591
 msgid "Checking…"
 msgstr "Проверка…"
 
-#: echotype/ui/preferences.py:610
+#: echotype/ui/preferences.py:616
 msgid "Step %d/%d · %s…"
 msgstr "Шаг %d/%d · %s…"
 
-#: echotype/ui/preferences.py:646
+#: echotype/ui/preferences.py:641
 msgid "Chosen: "
 msgstr "Выбрано: "
 
-#: echotype/ui/preferences.py:646
+#: echotype/ui/preferences.py:641
 msgid "Detected: "
 msgstr "Найдено: "
 
-#: echotype/ui/preferences.py:481
+#: echotype/ui/preferences.py:487
 msgid "System (%s)"
 msgstr "Системный (%s)"
 
-#: echotype/ui/preferences.py:587
+#: echotype/ui/preferences.py:593
 msgid "Ready · update adds "
 msgstr "Готов · обновление добавит "
 
-#: echotype/ui/preferences.py:591
+#: echotype/ui/preferences.py:597
 msgid "Broken installation · reinstall"
 msgstr "Установка повреждена · переустановите"
 
-#: echotype/ui/preferences.py:589
+#: echotype/ui/preferences.py:595
 msgid "Ready · "
 msgstr "Готов · "
 
-#: echotype/ui/quick.py:24
-msgid "Cover"
-msgstr "Обложка"
-
-#: echotype/ui/quick.py:24
-msgid "Accent"
-msgstr "Акцент"
-
-#: echotype/ui/quick.py:20
-msgid "Silver"
-msgstr "Серебристый"
-
-#: echotype/ui/quick.py:20
-msgid "White"
-msgstr "Белый"
-
-#: echotype/ui/quick.py:20
-msgid "Yellow"
-msgstr "Жёлтый"
-
-#: echotype/ui/quick.py:21
-msgid "Sky blue"
-msgstr "Голубой"
-
-#: echotype/ui/quick.py:21
-msgid "Pink"
-msgstr "Розовый"
-
-#: echotype/ui/quick.py:21
-msgid "Mint"
-msgstr "Мятный"
-
-#: echotype/ui/quick.py:208
-msgid "whole line"
-msgstr "вся строка"
-
-#: echotype/ui/quick.py:108
+#: echotype/ui/quick.py:99
 msgid "Align now (A)"
 msgstr "Выровнять (A)"
 
-#: echotype/ui/quick.py:110
+#: echotype/ui/quick.py:101
 msgid "Fix timing (E)"
 msgstr "Исправить тайминг (E)"
 
-#: echotype/ui/quick.py:112
+#: echotype/ui/quick.py:103
 msgid "Load lyrics (L)"
 msgstr "Загрузить текст (L)"
 
-#: echotype/ui/quick.py:113
+#: echotype/ui/quick.py:104
 msgid "Paste lyrics (Ctrl+V)"
 msgstr "Вставить текст (Ctrl+V)"
 
-#: echotype/ui/quick.py:114
+#: echotype/ui/quick.py:105
 msgid "Export (X)"
 msgstr "Экспорт (X)"
 
-#: echotype/ui/quick.py:115
+#: echotype/ui/quick.py:106
 msgid "Undo lyrics change"
 msgstr "Отменить изменение текста"
 
-#: echotype/ui/quick.py:116
+#: echotype/ui/quick.py:107
 msgid "Library (B)"
 msgstr "Библиотека (B)"
 
-#: echotype/ui/quick.py:117
+#: echotype/ui/quick.py:108
 msgid "Stats (I)"
 msgstr "Статистика (I)"
 
-#: echotype/ui/quick.py:207
-msgid "BIG WORDS"
-msgstr "КРУПНО"
-
-#: echotype/ui/quick.py:239
-msgid "Pick a colour"
-msgstr "Выбрать цвет"
-
-#: echotype/ui/quick.py:308
+#: echotype/ui/quick.py:180
 msgid "Keys { and }; for sound that reaches you late, such as Bluetooth"
 msgstr "Клавиши { и }; когда звук доходит с задержкой, например по Bluetooth"
 
-#: echotype/ui/quick.py:48
+#: echotype/ui/quick.py:36
 msgid "Close (Tab or Esc)"
 msgstr "Закрыть (Tab или Esc)"
 
-#: echotype/ui/quick.py:184
+#: echotype/ui/quick.py:157
 msgid "Background"
 msgstr "Фон"
 
-#: echotype/ui/quick.py:305
+#: echotype/ui/quick.py:177
 msgid "Seconds. + shows the words later, − earlier."
 msgstr "Секунды. + показывает слова позже, − раньше."
 
-#: echotype/ui/quick.py:47
+#: echotype/ui/quick.py:35
 msgid "Quick settings"
 msgstr "Быстрые настройки"
 
-#: echotype/ui/quick.py:67
+#: echotype/ui/quick.py:58
 msgid "All settings"
 msgstr "Все настройки"
 
-#: echotype/ui/quick.py:333
+#: echotype/ui/quick.py:205
 msgid "Nothing to undo for this song"
 msgstr "Для этой песни нечего отменять"
 
-#: echotype/ui/quick.py:318
+#: echotype/ui/quick.py:190
 msgid "Every song"
 msgstr "Все песни"
 
-#: echotype/ui/quick.py:320
+#: echotype/ui/quick.py:192
 msgid "This song"
 msgstr "Эта песня"
 
@@ -1117,7 +1109,7 @@ msgstr "LRCLIB, текст без тайминга"
 msgid "transcribed by Whisper (may contain mistakes)"
 msgstr "распознано Whisper (возможны ошибки)"
 
-#: echotype/ui/window.py:1234
+#: echotype/ui/window.py:1284
 msgid "using the fixed colour"
 msgstr "используется заданный цвет"
 
@@ -1125,259 +1117,287 @@ msgstr "используется заданный цвет"
 msgid "aligned · "
 msgstr "выровнено · "
 
-#: echotype/ui/window.py:349
+#: echotype/ui/window.py:357
 msgid "No lyrics found · press L to load a lyrics file, or Ctrl+V to paste them"
 msgstr "Текст не найден · нажмите L, чтобы загрузить файл, или Ctrl+V, чтобы вставить текст"
 
-#: echotype/ui/window.py:383
+#: echotype/ui/window.py:391
 msgid "Lyrics without timing · install word timing (Tab → All settings → Word timing) to follow them"
 msgstr "Текст без тайминга · установите тайминг слов (Tab → Все настройки → Тайминг слов), чтобы следить за ним"
 
-#: echotype/ui/window.py:440
+#: echotype/ui/window.py:448
 msgid "aligning words…"
 msgstr "выравнивание слов…"
 
-#: echotype/ui/window.py:449
+#: echotype/ui/window.py:457
 msgid "transcription needs a pack update (Tab → All settings → Word timing)"
 msgstr "для распознавания нужно обновить пакет (Tab → Все настройки → Тайминг слов)"
 
-#: echotype/ui/window.py:457
+#: echotype/ui/window.py:465
 msgid "no lyrics found · transcribing the vocals…"
 msgstr "текст не найден · распознаётся вокал…"
 
-#: echotype/ui/window.py:467
+#: echotype/ui/window.py:475
 msgid "recording needs GStreamer \"good\" plugins or parec"
 msgstr "для записи нужны плагины GStreamer «good» или parec"
 
-#: echotype/ui/window.py:720
+#: echotype/ui/window.py:729
 msgid "Starting the download…"
 msgstr "Начинается загрузка…"
 
-#: echotype/ui/window.py:830
+#: echotype/ui/window.py:839
 msgid ": none for this song"
 msgstr ": для этой песни нет"
 
-#: echotype/ui/window.py:1404
+#: echotype/ui/window.py:975
+msgid "Writing down the lyrics"
+msgstr "Записываю текст песни"
+
+#: echotype/ui/window.py:975
+msgid "Timing the words"
+msgstr "Расставляю тайминг слов"
+
+#: echotype/ui/window.py:979
+msgid "Starting"
+msgstr "Запуск"
+
+#: echotype/ui/window.py:1455
 msgid "Restart"
 msgstr "Перезапустить"
 
-#: echotype/ui/window.py:1404 echotype/ui/window.py:1412
+#: echotype/ui/window.py:1455 echotype/ui/window.py:1463
 msgid "What's new"
 msgstr "Что нового"
 
-#: echotype/ui/window.py:1404
+#: echotype/ui/window.py:1455
 msgid "Copy command"
 msgstr "Скопировать команду"
 
-#: echotype/ui/window.py:1429
+#: echotype/ui/window.py:1480
 msgid "EchoType update"
 msgstr "Обновление EchoType"
 
-#: echotype/ui/window.py:1539
+#: echotype/ui/window.py:1591
 msgid "Debug info copied. It has no song names; check it before sending."
 msgstr "Отладочная информация скопирована. Названий песен в ней нет; проверьте её перед отправкой."
 
-#: echotype/ui/window.py:420
+#: echotype/ui/window.py:428
 msgid "alignment pack not installed (Tab → All settings → Word timing)"
 msgstr "пакет выравнивания не установлен (Tab → Все настройки → Тайминг слов)"
 
-#: echotype/ui/window.py:476 echotype/ui/window.py:765
+#: echotype/ui/window.py:485 echotype/ui/window.py:774
 msgid "recording failed: "
 msgstr "ошибка записи: "
 
-#: echotype/ui/window.py:704
+#: echotype/ui/window.py:713
 msgid "Want every word to light up exactly when it is sung? Word timing runs on this computer and needs a one-time 1.5 GB download."
 msgstr "Хотите, чтобы каждое слово появлялось точно в момент, когда его поют? Тайминг слов работает на этом компьютере, нужна разовая загрузка 1,5 ГБ."
 
-#: echotype/ui/window.py:708
+#: echotype/ui/window.py:717
 msgid "Set up word timing"
 msgstr "Настроить тайминг слов"
 
-#: echotype/ui/window.py:727
+#: echotype/ui/window.py:736
 msgid "Try again"
 msgstr "Попробовать снова"
 
-#: echotype/ui/window.py:763
+#: echotype/ui/window.py:772
 msgid "recording for alignment %d%%"
 msgstr "запись для выравнивания %d%%"
 
-#: echotype/ui/window.py:769
+#: echotype/ui/window.py:778
 msgid "aligning recorded song…"
 msgstr "выравнивание записанной песни…"
 
-#: echotype/ui/window.py:806 echotype/ui/window.py:890
+#: echotype/ui/window.py:815 echotype/ui/window.py:899
 msgid "(MUSIC)"
 msgstr "(МУЗЫКА)"
 
-#: echotype/ui/window.py:827
+#: echotype/ui/window.py:836
 msgid "Second line off"
 msgstr "Вторая строка выключена"
 
-#: echotype/ui/window.py:1289
+#: echotype/ui/window.py:970
+msgid "Recording the song to time its words"
+msgstr "Записываю песню для тайминга слов"
+
+#: echotype/ui/window.py:1340
 msgid "Load lyrics for this song"
 msgstr "Загрузить текст для этой песни"
 
-#: echotype/ui/window.py:1291
+#: echotype/ui/window.py:1342
 msgid "Lyrics (.lrc, .elrc, .ttml, .txt)"
 msgstr "Тексты (.lrc, .elrc, .ttml, .txt)"
 
-#: echotype/ui/window.py:1310
+#: echotype/ui/window.py:1361
 msgid "that file has no lyrics"
 msgstr "в этом файле нет текста песни"
 
-#: echotype/ui/window.py:1339
+#: echotype/ui/window.py:1390
 msgid "the clipboard has no lyrics"
 msgstr "в буфере обмена нет текста песни"
 
-#: echotype/ui/window.py:1347 echotype/ui/window.py:1368
+#: echotype/ui/window.py:1398 echotype/ui/window.py:1419
 msgid "Export lyrics"
 msgstr "Экспорт текста"
 
-#: echotype/ui/window.py:259
+#: echotype/ui/window.py:265
 msgid "Streamed song: words early or late? ( ) for this player, [ ] for this song"
 msgstr "Песня из сети: текст спешит или отстаёт? ( ) — для плеера, [ ] — для песни"
 
-#: echotype/ui/window.py:432
+#: echotype/ui/window.py:440
 msgid "streamed track · turn on \"Align streamed songs\" in Tab → All settings → Word timing"
 msgstr "песня из сети · включите «Выравнивать песни из сети» в Tab → Все настройки → Тайминг слов"
 
-#: echotype/ui/window.py:698
+#: echotype/ui/window.py:707
 msgid "Play a song in any music player.\nIts lyrics appear here, a few big words at a time."
 msgstr "Включите песню в любом плеере.\nЕё текст появится здесь, по несколько крупных слов."
 
-#: echotype/ui/window.py:714
+#: echotype/ui/window.py:723
 msgid "Tab  settings   ·   B  lyrics library   ·   F  fullscreen   ·   Q  quit"
 msgstr "Tab  настройки   ·   B  библиотека   ·   F  полный экран   ·   Q  выход"
 
-#: echotype/ui/window.py:726
+#: echotype/ui/window.py:735
 msgid "Setup failed: %s"
 msgstr "Ошибка установки: %s"
 
-#: echotype/ui/window.py:1388
+#: echotype/ui/window.py:1194
+msgid "EchoType settings"
+msgstr "Настройки EchoType"
+
+#: echotype/ui/window.py:1439
 msgid "Saved "
 msgstr "Сохранено: "
 
-#: echotype/ui/window.py:1417
+#: echotype/ui/window.py:1468
 msgid "Hide until the next version"
 msgstr "Скрыть до следующей версии"
 
-#: echotype/ui/window.py:202
+#: echotype/ui/window.py:208
 msgid "EchoType closed unexpectedly last time. Tab → All settings → General → Copy debug info shows why."
 msgstr "В прошлый раз EchoType закрылся неожиданно. Tab → Все настройки → Общие → Скопировать отладочную информацию покажет почему."
 
-#: echotype/ui/window.py:301
+#: echotype/ui/window.py:309
 msgid "synced to speakers (player clock %.2f s ahead)"
 msgstr "сверено со звуком (плеер спешит на %.2f с)"
 
-#: echotype/ui/window.py:302
+#: echotype/ui/window.py:310
 msgid "synced to speakers (player clock %.2f s behind)"
 msgstr "сверено со звуком (плеер отстаёт на %.2f с)"
 
-#: echotype/ui/window.py:376
+#: echotype/ui/window.py:384
 msgid "untimed lyrics"
 msgstr "текст без тайминга"
 
-#: echotype/ui/window.py:730
+#: echotype/ui/window.py:739
 msgid "Setting up word timing, step %d of %d:\n%s…"
 msgstr "Настройка тайминга слов, шаг %d из %d:\n%s…"
 
-#: echotype/ui/window.py:733
+#: echotype/ui/window.py:742
 msgid "Word timing is ready. Songs are timed automatically the first time you play them, in the background (a few minutes each)."
 msgstr "Тайминг слов готов. Песни обрабатываются автоматически при первом воспроизведении, в фоне (по несколько минут)."
 
-#: echotype/ui/window.py:929
+#: echotype/ui/window.py:938
 msgid "No D-Bus session: music players cannot be followed"
 msgstr "Нет сеанса D-Bus: следить за плеерами невозможно"
 
-#: echotype/ui/window.py:737
+#: echotype/ui/window.py:978
+msgid "waiting for the song before it"
+msgstr "жду, пока обработается предыдущая песня"
+
+#: echotype/ui/window.py:746
 msgid "The download finished, but word timing does not start. Open Tab → All settings → Word timing to reinstall it."
 msgstr "Загрузка завершена, но тайминг слов не запускается. Откройте Tab → Все настройки → Тайминг слов и переустановите его."
 
-#: echotype/ui/window.py:930
+#: echotype/ui/window.py:939
 msgid "Play a song in any music player"
 msgstr "Включите песню в любом плеере"
 
-#: echotype/ui/window.py:930
+#: echotype/ui/window.py:939
 msgid "Waiting for track info"
 msgstr "Ожидание данных о треке"
 
-#: echotype/ui/window.py:1269
+#: echotype/ui/window.py:971
+msgid "%d%% heard"
+msgstr "прослушано %d%%"
+
+#: echotype/ui/window.py:1320
 msgid "Image unreadable; "
 msgstr "Изображение не читается; "
 
-#: echotype/ui/window.py:1386
+#: echotype/ui/window.py:1437
 msgid "Could not save: "
 msgstr "Не удалось сохранить: "
 
-#: echotype/ui/window.py:598
+#: echotype/ui/window.py:607
 msgid "re-aligned %d of %d tapped lines"
 msgstr "заново выровнено %d из %d отмеченных строк"
 
-#: echotype/ui/window.py:599
+#: echotype/ui/window.py:608
 msgid "aligned %d of %d lines"
 msgstr "выровнено %d из %d строк"
 
-#: echotype/ui/window.py:1245
+#: echotype/ui/window.py:1295
 msgid "From the album art"
 msgstr "Из обложки альбома"
 
-#: echotype/ui/window.py:1246
+#: echotype/ui/window.py:1296
 msgid "Album art has no colour, so white"
 msgstr "На обложке нет цвета, поэтому белый"
 
-#: echotype/ui/window.py:1248
+#: echotype/ui/window.py:1298
 msgid "No album art; "
 msgstr "Обложки нет; "
 
-#: echotype/ui/window.py:1258
+#: echotype/ui/window.py:1309
 msgid "No wallpaper found; choose an image"
 msgstr "Обои не найдены; выберите изображение"
 
-#: echotype/ui/window.py:607
+#: echotype/ui/window.py:616
 msgid " · allow downloads in Tab → All settings → Word timing → Advanced"
 msgstr " · разрешите загрузку в Tab → Все настройки → Тайминг слов → Дополнительно"
 
-#: echotype/ui/window.py:609
+#: echotype/ui/window.py:618
 msgid "alignment failed: "
 msgstr "ошибка выравнивания: "
 
-#: echotype/ui/window.py:1265
+#: echotype/ui/window.py:1316
 msgid "Your desktop's accent colour"
 msgstr "Акцентный цвет рабочего стола"
 
-#: echotype/ui/window.py:606
+#: echotype/ui/window.py:615
 msgid "language model missing"
 msgstr "нет языковой модели"
 
-#: echotype/ui/window.py:1255
+#: echotype/ui/window.py:1306
 msgid "From "
 msgstr "Из: "
 
-#: echotype/ui/window.py:1256
+#: echotype/ui/window.py:1307
 msgid " has no colour, so white"
 msgstr " — цвета нет, поэтому белый"
 
-#: echotype/ui/window.py:1267
+#: echotype/ui/window.py:1318
 msgid "Desktop has no accent colour; "
 msgstr "У рабочего стола нет акцентного цвета; "
 
-#: echotype/ui/window.py:1017
+#: echotype/ui/window.py:1065
 msgid "All songs %+.2f s"
 msgstr "Все песни %+.2f с"
 
-#: echotype/ui/window.py:1029
+#: echotype/ui/window.py:1077
 msgid "%s: %+.2f s"
 msgstr "%s: %+.2f с"
 
-#: echotype/ui/window.py:1033
+#: echotype/ui/window.py:1081
 msgid "Whole line (karaoke)"
 msgstr "Строка целиком (караоке)"
 
-#: echotype/ui/window.py:1046
+#: echotype/ui/window.py:1094
 msgid "song offset %+.1f s"
 msgstr "сдвиг песни %+.1f с"
 
-#: echotype/ui/window.py:1047
+#: echotype/ui/window.py:1095
 msgid "This song %+.1f s"
 msgstr "Эта песня %+.1f с"
 
@@ -1464,9 +1484,3 @@ msgstr "Отделение вокала (в первый раз для песн�
 #: echotype/align/worker.py
 msgid "Transcribing"
 msgstr "Распознавание"
-
-#~ msgid "+ shows the words later, − earlier."
-#~ msgstr "+ показывает слова позже, − раньше."
-
-#~ msgid "Every song (seconds)"
-#~ msgstr "Все песни (секунды)"

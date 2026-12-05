@@ -130,6 +130,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.line = None        # karaoke mode: index into song.track.lines
         self.fade = CaptionFade()
         self.align_status = ''
+        self.badge_timer = None   # turns the "timing the words" card while it shows
         self.overlay_server = self.overlay_feed = None
         self.overlay_error = ''
         self._overlay_font = (None, '', 800)
@@ -479,6 +480,7 @@ class CaptionWindow(Gtk.ApplicationWindow):
         recorder.song, recorder.mode = song, mode
         if recorder.start():
             self.recorder = recorder
+            recorder.started = time.monotonic()
         else:
             self.align_status = _('recording failed: ') + (recorder.error or '')
 
@@ -947,6 +949,45 @@ class CaptionWindow(Gtk.ApplicationWindow):
         status = self.align_status or (song.status if song and song.text else '')
         if status and self.settings_window:
             render.draw_small(cr, width, 14, status, 11, color, .45, 'right')
+        badge = self.alignment_badge()
+        if badge:
+            title, detail, progress = badge
+            phase = (time.monotonic() * .9) % 1.0
+            render.draw_badge(cr, title, detail, progress, phase, color)
+            if not self.badge_timer:
+                self.badge_timer = GLib.timeout_add(100, self._turn_badge)
+
+    def alignment_badge(self):
+        """(title, detail, progress) while the current song is being timed,
+        recorded for timing or waiting its turn; None otherwise."""
+        song = self.song
+        if not song or self.demo:
+            return None
+        now = time.monotonic()
+        recorder = self.recorder
+        if recorder and recorder.song is song and not recorder.error:
+            elapsed = render.fmt(now - getattr(recorder, 'started', now))
+            return (_('Recording the song to time its words'),
+                    _('%d%% heard') % (100 * recorder.coverage) + ' · ' + elapsed, recorder.coverage)
+        job = self.aligner.job_state(song.key) if self.aligner else None
+        if not job:
+            return None
+        title = _('Writing down the lyrics') if job['mode'] == 'transcribe' else _('Timing the words')
+        elapsed = render.fmt(now - job['started'])
+        if not job['running']:
+            return title, _('waiting for the song before it') + ' · ' + elapsed, None
+        stage = _(job['stage']) if job['stage'] else _('Starting')
+        progress = job['progress']
+        detail = stage + (' · %d%%' % (100 * progress) if progress is not None else '') + ' · ' + elapsed
+        return title, detail, progress
+
+    def _turn_badge(self):
+        if self.alignment_badge() and self.get_mapped():
+            self.area.queue_draw()
+            return True
+        self.badge_timer = None
+        self.area.queue_draw()  # take the card away
+        return False
 
     # --- input ----------------------------------------------------------------
     def latin_keyval(self, keyval, keycode, state):

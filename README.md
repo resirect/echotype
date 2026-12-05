@@ -141,8 +141,9 @@ song itself:
 2. From then on, every song with a music file on your computer is timed
    word by word the first time you play it. It runs in the background and
    takes a few minutes per song, longer on slower computers (the lyrics show
-   line by line meanwhile). The result is saved, so each song only needs it
-   once.
+   line by line meanwhile). A card in the top-left corner shows it is
+   working: the current step, how far along it is and how long it has taken.
+   The result is saved, so each song only needs it once.
 
 Use Spotify or a browser? Turn on **All settings → Word timing → Align streamed songs**.
 EchoType then records what your speakers play during the song's first play

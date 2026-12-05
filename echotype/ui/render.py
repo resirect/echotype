@@ -1,4 +1,6 @@
 """Cairo/Pango drawing for captions and the transport bar."""
+import math
+
 import gi
 
 gi.require_version('Pango', '1.0')
@@ -224,3 +226,66 @@ def draw_transport(cr, width, height, position, duration, playing, color):
         cr.line_to(gx, gy + 7)
         cr.close_path()
     cr.fill()
+
+
+def draw_badge(cr, title, detail, progress, phase, color, x=14, y=12):
+    """A small card in the top-left corner while a song is being timed: a
+    turning arc (*phase*, 0..1), *title*, *detail* below it and a thin bar
+    for *progress* (0..1, or None when unknown)."""
+    def layout(text, size, weight):
+        lay = PangoCairo.create_layout(cr)
+        font = Pango.FontDescription.from_string('Sans')
+        font.set_absolute_size(size * Pango.SCALE)
+        font.set_weight(weight)
+        lay.set_font_description(font)
+        lay.set_text(text, -1)
+        return lay, lay.get_pixel_extents()[1]
+
+    top, top_rect = layout(title, 13, Pango.Weight.SEMIBOLD)
+    low, low_rect = layout(detail, 11, Pango.Weight.NORMAL)
+    spin, pad, gap = 14, 10, 10
+    text_w = max(top_rect.width, low_rect.width)
+    w = pad + spin + gap + text_w + pad + 2
+    h = pad + top_rect.height + 2 + low_rect.height + pad + 4
+    r = 10
+    rgb = [v / 255 for v in color]
+    cr.save()
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+    cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+    cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+    cr.close_path()
+    cr.set_source_rgba(0, 0, 0, .62)
+    cr.fill()
+    # The turning arc, so a long step (vocal separation) still looks alive.
+    cx, cy = x + pad + spin / 2, y + pad + top_rect.height / 2 + 1
+    cr.set_line_width(2.2)
+    cr.set_line_cap(1)
+    cr.set_source_rgba(*rgb, .25)
+    cr.arc(cx, cy, spin / 2, 0, 2 * math.pi)
+    cr.stroke()
+    start = phase * 2 * math.pi
+    cr.set_source_rgba(*rgb, .95)
+    cr.arc(cx, cy, spin / 2, start, start + math.pi * 1.2)
+    cr.stroke()
+    tx = x + pad + spin + gap
+    cr.set_source_rgba(*rgb, .95)
+    cr.move_to(tx, y + pad)
+    PangoCairo.show_layout(cr, top)
+    cr.set_source_rgba(*rgb, .7)
+    cr.move_to(tx, y + pad + top_rect.height + 2)
+    PangoCairo.show_layout(cr, low)
+    if progress is not None:
+        bx0, bx1, by = tx, tx + text_w, y + h - pad + 2
+        cr.set_line_width(2)
+        cr.set_source_rgba(*rgb, .2)
+        cr.move_to(bx0, by)
+        cr.line_to(bx1, by)
+        cr.stroke()
+        cr.set_source_rgba(*rgb, .9)
+        cr.move_to(bx0, by)
+        cr.line_to(bx0 + (bx1 - bx0) * min(1.0, max(0.0, progress)), by)
+        cr.stroke()
+    cr.restore()
+    return w, h
