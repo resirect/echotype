@@ -15,8 +15,8 @@ import urllib.request
 from dataclasses import dataclass
 
 from . import HOMEPAGE, __version__
-from .lrc import (durations_match, normalized, parse_lrc, parse_ttml, parse_yrc,
-                  match_by_time, timing_kind, title_variants, with_second)
+from .lrc import (durations_match, match_by_time, normalized, parse_lrc, parse_ttml, parse_yrc,
+                  search_names, timing_kind, title_variants, with_second, words_only)
 from .store import artist_text, atomic_write, cache_dir, duration as track_duration
 
 USER_AGENT = 'EchoType/%s' % __version__ + (' (+%s)' % HOMEPAGE if HOMEPAGE else '')
@@ -62,6 +62,7 @@ def request(url, params=None, headers=None, timeout=8):
 def lrclib(title, artist, album, duration):
     variants = title_variants(title)
     plain = None  # untimed lyrics of the same recording, the last resort
+    other = None  # lyrics of a version with another length (sped up, slowed): its words only
     for candidate in variants:
         params = {'track_name': candidate, 'artist_name': artist}
         if album:
@@ -75,6 +76,8 @@ def lrclib(title, artist, album, duration):
             return Result(data['syncedLyrics'], 'LRCLIB')
         if data and data.get('plainLyrics') and not plain and durations_match(data.get('duration'), duration):
             plain = data['plainLyrics']
+        if data and not other and not durations_match(data.get('duration'), duration):
+            other = data.get('syncedLyrics') or data.get('plainLyrics')
     for candidate in variants:
         records = request('https://lrclib.net/api/search',
                           {'track_name': candidate, 'artist_name': artist}) or []
@@ -86,8 +89,17 @@ def lrclib(title, artist, album, duration):
             matches.sort(key=lambda r: (abs(float(r.get('duration') or duration or 0) - (duration or 0)),
                                        normalized(r.get('albumName', '')) != normalized(album or '')))
             return Result(matches[0]['syncedLyrics'], 'LRCLIB')
+        if not other:
+            other = next((r.get('syncedLyrics') or r.get('plainLyrics') for r in records
+                          if (r.get('syncedLyrics') or r.get('plainLyrics'))
+                          and normalized(r.get('trackName', '')) == normalized(candidate)
+                          and normalized(r.get('artistName', '')) == normalized(artist)), None)
     if plain:
         return Result(plain, 'LRCLIB · plain')
+    if other and words_only(other).strip():
+        # The timing belongs to another length; the words are placed in this
+        # recording by the aligner, like any lyrics without timing.
+        return Result(words_only(other), 'LRCLIB · words of another version')
     raise LookupError('LRCLIB has no synced lyrics for this recording')
 
 
@@ -196,11 +208,19 @@ def fetch(metadata, community=False, budget=9.0):
     providers = [lrclib] + ([netease, better_lyrics] if community else [])
     events = queue.Queue()
 
+    names = search_names(title, artist)
+
     def worker(provider):
-        try:
-            events.put((provider, provider(title, artist, album, seconds), None))
-        except Exception as exc:  # noqa: BLE001 - reported to the user
-            events.put((provider, None, '%s: %s' % (provider.__name__, exc)))
+        # Each provider tries the names in turn ("uploader / Artist - Song"
+        # also as "Artist / Song"); the first that finds lyrics wins.
+        error = None
+        for name, who in names:
+            try:
+                events.put((provider, provider(name, who, album, seconds), None))
+                return
+            except Exception as exc:  # noqa: BLE001 - reported to the user
+                error = error or '%s: %s' % (provider.__name__, exc)
+        events.put((provider, None, error))
     for provider in providers:
         threading.Thread(target=worker, args=(provider,), daemon=True).start()
     deadline = time.monotonic() + budget

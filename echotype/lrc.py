@@ -137,10 +137,53 @@ def title_variants(title):
         stripped = clean
     variants = []
     for value in (title or '', stripped, LABELS.sub(' ', stripped)):
-        value = re.sub(r'\s+', ' ', value).strip(' -–—_|+&:')
+        value = re.sub(r'\s+', ' ', value).strip(' -–—_|+&:/\\⧸')
         if value and value.casefold() not in [v.casefold() for v in variants]:
             variants.append(value)
     return variants
+
+
+# "Artist - Topic" and "ArtistVEVO" are channel names, not artists.
+CHANNEL = re.compile(r'\s*[-–—]\s*topic\s*$|\s*vevo\s*$', re.I)
+DASH = re.compile(r'\s+[-–—]\s+')
+
+
+def search_names(title, artist):
+    """(title, artist) pairs to look a song up by, best first. Uploads often
+    carry the uploader as artist and "Artist - Song (Sped Up)" as title."""
+    title, artist = (title or '').strip(), CHANNEL.sub('', artist or '').strip()
+    names = [(title, artist)]
+    parts = DASH.split(title, maxsplit=1)
+    if len(parts) == 2 and all(normalized(p) for p in parts):
+        left, right = (part.strip() for part in parts)
+        names.append((right, CHANNEL.sub('', left).strip()))
+    seen, out = set(), []
+    for name in names:
+        key = (normalized(name[0]), normalized(name[1]))
+        if key not in seen:
+            seen.add(key)
+            out.append(name)
+    return out
+
+
+def same_song(label, names):
+    """True when a library folder name ("Artist - Title", any upload labels)
+    is one of *names*: the title ends it and the artist is in it."""
+    found = normalized(title_variants(label)[-1])
+    for title, artist in names:
+        wanted, who = normalized(title_variants(title)[-1] if title else ''), normalized(artist)
+        if len(wanted) >= 3 and who and found.endswith(wanted) and who in found[:-len(wanted)]:
+            return True
+    return False
+
+
+def words_only(text):
+    """The sung lines of any lyrics, timing and tags taken off: what is left
+    of another version's lyrics when only its words fit this recording."""
+    rows = parse_lrc(text)
+    if rows:
+        return '\n'.join(row[1] for row in rows if any(c.isalnum() for c in row[1]))
+    return '\n'.join(plain_lines(text))
 
 
 def normalized(value):

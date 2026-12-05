@@ -56,10 +56,13 @@ window.echotype, window.echotype > *, window.echotype-widget { background: trans
 
 log = logging.getLogger('echotype.window')
 # Source names are saved inside the lyric files in English; shown translated.
+SAME_SONG = 'words from another version in your library'
 SOURCES = {'Library': _('Library'), 'File beside the song': _('File beside the song'),
            'previous version': _('previous version'), 'pasted lyrics': _('pasted lyrics'),
            'LRCLIB · plain': _('LRCLIB, plain lyrics'),
-           'transcribed by Whisper (may contain mistakes)': _('transcribed by Whisper (may contain mistakes)')}
+           'transcribed by Whisper (may contain mistakes)': _('transcribed by Whisper (may contain mistakes)'),
+           'LRCLIB · words of another version': _('LRCLIB, words of another version'),
+           SAME_SONG: _('words from another version in your library')}
 
 
 def source_label(source):
@@ -325,7 +328,12 @@ class CaptionWindow(Gtk.ApplicationWindow):
         self.caption = ''
         text = store.read_library(metadata)
         if text:
-            self.use_lyrics(song, text, lrc.tags(text).get('x-echotype-source', 'Library'))
+            source = lrc.tags(text).get('x-echotype-source', 'Library')
+            self.use_lyrics(song, text, source)
+            if source.startswith(store.TRANSCRIBED):
+                # Whisper mishears words; real lyrics may be found by now
+                # (better search names, another version in the library).
+                self.look_up(song, upgrade=True)
             return
         path, text = store.sidecar_lyrics(metadata)
         if text and path.suffix == '.txt' and not (lrc.parse_lrc(text) or lrc.plain_lines(text)):
@@ -339,20 +347,36 @@ class CaptionWindow(Gtk.ApplicationWindow):
             if text:
                 self.use_lyrics(song, lrc.split_bilingual(text), 'File beside the song')
                 return
+        self.look_up(song)
+
+    def look_up(self, song, upgrade=False):
+        """Find lyrics online; failing that, the words of another version of
+        the song in the library. *upgrade*: the song has a transcription,
+        replaced only by real lyrics."""
         community = self.settings['community_sources']
 
         def fetch():
             try:
-                result = providers.fetch(metadata, community)
-                GLib.idle_add(self.fetched, song, result, None)
+                result = providers.fetch(song.metadata, community)
+                GLib.idle_add(self.fetched, song, result, None, None, upgrade)
             except Exception as exc:  # noqa: BLE001
-                GLib.idle_add(self.fetched, song, None, str(exc))
+                same = store.words_from_same_song(song.metadata)
+                GLib.idle_add(self.fetched, song, None, str(exc), same, upgrade)
         threading.Thread(target=fetch, daemon=True).start()
 
-    def fetched(self, song, result, error):
+    def fetched(self, song, result, error, same=None, upgrade=False):
         if song is not self.song:
             return False
-        if error:
+        if upgrade and result and result.instrumental:
+            return False
+        if error and same:
+            log.info('no lyrics found online; using the words of another version in the library')
+            text = self.with_header(same[0], SAME_SONG)
+            store.save_library(song.metadata, text)
+            self.use_lyrics(song, text, SAME_SONG)
+        elif error and upgrade:
+            return False  # keep the transcription
+        elif error:
             log.info('no lyrics found: %s', error[:200])
             song.status = _('No lyrics found · press L to load a lyrics file, or Ctrl+V to paste them')
             self.maybe_transcribe(song)

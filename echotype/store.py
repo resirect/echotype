@@ -248,6 +248,38 @@ def read_library(metadata, root=None):
     return None
 
 
+TRANSCRIBED = 'transcribed by Whisper'
+
+
+def words_from_same_song(metadata, root=None):
+    """(words, folder name) of this song's lyrics from another recording in
+    the library (the original of a sped-up upload, another rip), or None.
+    Only the words fit: the aligner places them in this recording.
+    Transcriptions are skipped; they are what this is meant to avoid."""
+    from . import lrc  # not at the top: lrc loads i18n, which reads the settings from here
+    root = root or library_dir()
+    if not root.is_dir():
+        return None
+    names = lrc.search_names(str(metadata.get('xesam:title') or ''), artist_text(metadata))
+    own = ' --%s.lrc' % recording_key(metadata)[:12]
+    for folder in sorted(root.iterdir(), key=lambda p: p.name):
+        if not folder.is_dir() or not lrc.same_song(folder.name, names):
+            continue
+        for path in sorted(folder.glob('*.lrc'), key=lambda p: p.stat().st_mtime, reverse=True):
+            if path.name.endswith(own):
+                continue
+            try:
+                text = path.read_text(encoding='utf-8')
+            except OSError:
+                continue
+            if lrc.tags(text).get('x-echotype-source', '').startswith(TRANSCRIBED):
+                continue
+            words = lrc.words_only(text)
+            if len(words.splitlines()) >= 3:
+                return words, folder.name
+    return None
+
+
 def _keep_version(key, text):
     history = data_dir() / 'history' / key[:12]
     history.mkdir(parents=True, exist_ok=True)
