@@ -282,7 +282,7 @@ def _load_worker():
 class _FakeAligner:
     """Knows the true word onsets; a one-line window is hopeless (wrong
     place, low score) for the line in ``hard``, a multi-line block is right."""
-    language, accept = 'en', .18
+    language, accept, device = 'en', .18, 'cpu'
 
     def __init__(self, truth, hard, block_offset=0.0):
         self.truth, self.hard, self.block_offset = truth, hard, block_offset

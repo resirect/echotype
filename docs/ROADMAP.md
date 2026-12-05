@@ -135,6 +135,10 @@ Status of the 2.0 rebuild.
   and Word timing → English model offer Accurate (HuBERT Large, default,
   about 2.4 GB in all) or Fast (wav2vec2 Base, about 1.5 GB). Songs already
   timed keep their timing; the choice applies to songs timed from then on.
+- On a processor, lines are aligned on the separated vocals only, no longer
+  tried again on the full mix: the word step takes about half as long (a
+  4-minute song: Accurate 89 s -> 48 s, Fast 43 s -> 22 s). With a graphics
+  card the mix pass stays, as it costs little there.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
@@ -215,3 +219,22 @@ estimate 22-35%). Splitting a line by where most of its letters are
 (above) failed with HuBERT on a sped-up song: it matched most of the first
 line to faint bleed in the intro; the louder part is right there and
 scores the same on the set.
+
+Speed on a processor (same set). The model was 193 of 202 s of the word
+step for a 4-minute song and ran over 2.8 times the song's length: half of
+it on the vocals, half on the mix, which every line not clearly confirmed
+on the vocals is tried on too. Without the mix: HuBERT 90.7% untimed / 91.3%
+line-timed (was 90.5 / 91.8), wav2vec2 Base 86.7 / 87.9 (was 86.8 / 88.1),
+the hand-timed song unchanged; half the time. Trying the mix only for lines
+the vocals cannot confirm saved 19%, only in the exact per-line retry 35%,
+neither scoring better than no mix at all. Rejected: int8 dynamic
+quantization of HuBERT's linear layers: no faster (the convolutions and
+attention dominate) and 2.2 points worse on one song.
+
+The hand-timed song outside the set stays at 59% within 0.2 s and has no
+single cause left: 11 of its 46 misses are one line whose first words the
+model puts 0.9 s before the line stamp, where the separated vocals do start
+singing (an ad-lib before the line or a late stamp; it needs listening);
+in most of the other disagreements the model's time sits on a clear vocal
+onset and the tapped one does not (22 against 10), so much of the rest is
+tapping, not alignment.

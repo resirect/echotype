@@ -152,3 +152,12 @@ def test_refine_starts_moves_only_agreeing_lines(monkeypatch):
                    (40.0, 'four', [(40.0, 'four')])]
     assert worker.refine_starts(rows, None, None, agree=2.0)[2] == (20.0, 'two', [])
     assert worker.refine_starts(rows[:1], None, None) == rows[:1]
+
+
+def test_mix_pass_only_with_a_graphics_card():
+    from types import SimpleNamespace
+    worker = load_worker()
+    vocals, mix = np.zeros(4), np.ones(4)
+    assert worker.sources(vocals, mix, SimpleNamespace(device='cpu')) == (vocals,)
+    both = worker.sources(vocals, mix, SimpleNamespace(device='cuda'))
+    assert len(both) == 2 and both[0] is vocals and both[1] is mix

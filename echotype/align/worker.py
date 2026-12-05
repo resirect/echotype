@@ -12,7 +12,9 @@ language model ends with {"error": true, "missing": "<language>"}.
 
 Method (lessons from hand-tuned EchoType 1.x songs):
 * Demucs vocal stem first; the original mix is a fallback per line, because
-  separation sometimes removes consonants.
+  separation sometimes removes consonants. Only with a graphics card: on a
+  processor the mix pass took about half the model time and added half a
+  point on the test songs (see sources()).
 * Each line is aligned only inside its own LRC window (+-margins), so a
   repeated hook can never be matched to the wrong repetition.
 * The previous line's last word and the next line's first word are aligned
@@ -483,6 +485,14 @@ def timed_words(words, spans, first, next_start):
     return timed, spans, good
 
 
+def sources(vocals, mix, aligner):
+    """Signals each line is tried on, best score wins. On a processor the
+    vocals only: the mix pass nearly doubled the model time there (a 4-minute
+    song: 89 s -> 48 s without it) for 91.8 -> 91.3% words on time with line
+    stamps and 90.5 -> 90.7% from plain lyrics (JamendoLyrics, English)."""
+    return (vocals,) if aligner.device == 'cpu' else (vocals, mix)
+
+
 def align_lines(rows, vocals, mix, aligner, only=None, flagged=()):
     """rows = parse_lrc output. ``only``: body-line indices to (re)align; every
     other line keeps its existing timing. Returns (output rows, report)."""
@@ -538,7 +548,7 @@ def align_lines(rows, vocals, mix, aligner, only=None, flagged=()):
 
         def attempt(w_start, ctx, exact):
             best = None
-            for source in (vocals, mix):
+            for source in sources(vocals, mix, aligner):
                 try:
                     spans = aligner.align(source, w_start, win_end, ctx + words + trailing, exact)
                 except ValueError:
@@ -686,7 +696,7 @@ def repair_weak(lines, rows, output, report, weak, vocals, mix, aligner, total):
                 words.append(word)
                 owner.append(k)
         best = {}
-        for source in (vocals, mix):
+        for source in sources(vocals, mix, aligner):
             try:
                 spans = aligner.align(source, w_start, w_end, words, exact)
             except ValueError:
