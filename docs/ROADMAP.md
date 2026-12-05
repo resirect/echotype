@@ -121,6 +121,9 @@ Status of the 2.0 rebuild.
   "slowed" / "nightcore" label of the wanted title, now gives words only. On
   a sped-up upload that hit such a record: 54 of 54 lines aligned, against 29
   with the borrowed timing.
+- Aligned words are placed 70 ms earlier: the model reaches a word a little
+  after it is heard (see Alignment evaluation). Lyrics aligned before keep
+  their timing until aligned again.
 - Placing untimed lines: a line whose first letter the forced path left far
   out in an intro or solo (more than 3 s before the rest of the line) now
   starts where most of its letters are.
@@ -173,7 +176,21 @@ within 0.2 s, against 88.2% from the jittered line stamps. Better on most songs;
 song dropped from 76% to 39%: from its sixth line on, the placement drifted 2-24 s late.
 
 Stranded first letters (after 2.3.0), on the 20 English songs of the public
-JamendoLyrics set with untimed lyrics: 81.0% of words within 0.2 s, against
-80.2% before; eight songs better (one from 42% to 59%), one 1.4 points worse.
-Line-timed lyrics (hand line stamps moved up to 0.5 s): 82.2% both ways.
-Rejected: counting a long line back from its end (80.1%, one song 7 points worse).
+JamendoLyrics set with untimed lyrics: 84.9% of words within 0.2 s, against
+84.5% before (words lost by more than 2 s: 1.4% against 2.2%); eight songs
+better (one by 17 points), one 1.4 points worse. Line-timed lyrics (hand line
+stamps moved up to 0.5 s): 86.2% both ways. Rejected: counting a long line
+back from its end (one song 7 points worse). (First counted with a script
+that scored each line's first word twice: 81.0/80.2/82.2%, same ranking.)
+
+Where the rest goes (same set, line-timed): with the exact hand line stamps
+instead of jittered ones the result is the same 86.2%, so finding the lines
+is not what limits it; the model placing words inside a line is. The words
+were 31 ms late on median. Moving measured words 70 ms earlier (ONSET_LEAD;
+70-90 ms was the plateau): 86.8% for untimed lyrics, 88.1% for line-timed,
+19 of 20 songs better, one 0.2 points worse; on a hand-timed song outside
+the set +4 to +5 points. Left: 3.6% of words in lines the model cannot confirm
+even with exact stamps, 4% off by 0.5-2 s, 4% by 0.2-0.5 s. A model trained
+on singing would address those; the word-timed singing datasets found so
+far (DALI, the MUSDB18 lyrics extension) are non-commercial, ShareAlike, or
+restricted, which does not fit model files everyone downloads.

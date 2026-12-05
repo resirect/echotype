@@ -354,6 +354,12 @@ class Aligner:
         return result
 
 
+# The forced path reaches a word a little after it is heard: on the English
+# JamendoLyrics songs the best constant correction was 70-90 ms earlier
+# (+1.9 points of words within 0.2 s on plain lyrics, +2.0 on line-timed);
+# on a hand-timed song outside that set it helped as well.
+ONSET_LEAD = .07
+
 # Letters of one line further apart than this were stranded over a stretch
 # without singing (see sung_start).
 STRANDED_GAP = 3.0
@@ -592,6 +598,13 @@ def align_lines(rows, vocals, mix, aligner, only=None, flagged=()):
             weak[index] = (score, None if good == len(timed) else timed[0][0], len(report['lines']) - 1)
     if only is None and weak:
         repair_weak(lines, rows, output, report, weak, vocals, mix, aligner, total)
+    # Until here output[i] is lines[i]. Rows timed in this run get a new word
+    # list; kept, tapped and (in a refit) untouched rows reuse the one they
+    # came with, so stamps that were not measured here are never moved.
+    for index, row in enumerate(output[:len(lines)]):
+        if row[2] and row[2] is not lines[index][2]:
+            timed = [(max(0.0, t - ONSET_LEAD), w) for t, w in row[2]]
+            output[index] = (timed[0][0], row[1], timed, row[3])
     # Keep authored clear markers only after lines we did not re-time
     # (aligned lines carry their own measured end).
     for s, body, _ in rows:

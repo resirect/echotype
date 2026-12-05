@@ -314,7 +314,8 @@ def test_aligner_repairs_unsure_line_in_a_block():
     audio = np.zeros(int(20 * worker.RATE), np.float32)
     output, report = worker.align_lines(rows, audio, audio, _FakeAligner(truth, hard=1))
     middle = [o for o in output if o[1] == 'three four'][0]
-    assert [round(t, 2) for t, _ in middle[2]] == [12.0, 12.5]
+    lead = worker.ONSET_LEAD  # measured times are moved this much earlier
+    assert [round(t + lead, 2) for t, _ in middle[2]] == [12.0, 12.5]
     assert report['repaired'] == 1 and report['kept'] == 0 and 12.0 not in report['flagged']
     # A block answer far from the line's stamp is still refused.
     output, report = worker.align_lines(rows, audio, audio, _FakeAligner(truth, hard=1, block_offset=3.0))
@@ -542,3 +543,19 @@ def test_new_latin_languages_are_detected():
     assert detect('eu não sei o que fazer com você quando o sol se vai e tudo é meu por ela') == 'pt'
     assert detect('no sé què fer amb tot el que tinc quan els dies són llargs i jo no hi sóc amb tu però') == 'ca'
     assert detect('i want to be with you in the night and all the days we had are gone for me') == 'en'
+
+
+def test_onset_lead_moves_only_times_measured_in_this_run():
+    np = pytest.importorskip('numpy')
+    worker = _load_worker()
+    truth = [[(10.0, 'one'), (10.4, 'two')], [(12.0, 'three'), (12.5, 'four')],
+             [(14.0, 'five'), (14.4, 'six')]]
+    kept = [(10.05, 'one'), (10.45, 'two')]  # earlier timing, not re-measured in this refit
+    rows = [(10.05, 'one two', kept)] + [(line[0][0], ' '.join(w for _, w in line), []) for line in truth[1:]]
+    audio = np.zeros(int(20 * worker.RATE), np.float32)
+    output, _report = worker.align_lines(rows, audio, audio, _FakeAligner(truth, hard=None), only={1, 2})
+    by_body = {o[1]: o for o in output if o[1]}
+    assert by_body['one two'][2] == kept and by_body['one two'][0] == 10.05
+    lead = worker.ONSET_LEAD
+    assert [round(t + lead, 2) for t, _ in by_body['five six'][2]] == [14.0, 14.4]
+    assert by_body['five six'][0] == by_body['five six'][2][0][0]
