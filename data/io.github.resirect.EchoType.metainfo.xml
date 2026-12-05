@@ -45,6 +45,23 @@
   <launchable type="desktop-id">io.github.resirect.EchoType.desktop</launchable>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="2.4.0" date="2026-12-05">
+      <description>
+        <p>New:</p>
+        <ul>
+          <li>Choose Accurate or Fast word timing for English on the first-start screen or in Word timing, English model. Accurate is a new, larger model that puts more words exactly on time; Fast is the model used until now</li>
+          <li>A card in the corner shows while the current song is being timed: the step, progress and time taken</li>
+        </ul>
+        <p>Better:</p>
+        <ul>
+          <li>Uploaded songs get their real lyrics instead of a transcription</li>
+          <li>Lyrics timed for another version of a song (sped up, slowed, another length) give only their words, so the timing is measured for your recording</li>
+          <li>Untimed lyrics no longer start a line in the intro before it is sung</li>
+          <li>Words light up closer to when they are sung</li>
+          <li>Without a graphics card, timing a song's words takes about half as long</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.3.0" date="2026-12-04">
       <description>
         <p>New:</p>

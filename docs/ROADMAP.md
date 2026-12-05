@@ -105,7 +105,7 @@ Status of the 2.0 rebuild.
   row, rarely used options folded under Advanced, and a confirmation before
   Reset. Open settings follow changes made with keys.
 
-## Since 2.3.0
+## Done (2.4.0)
 - While the current song is being timed (or recorded for timing, or waiting
   behind another song), a card in the top-left corner of the captions shows
   it: a turning arc, the step, a progress bar and the time taken. It redraws
