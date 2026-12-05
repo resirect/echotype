@@ -425,6 +425,17 @@ In this order:
    timing from another version (sped up, live, remaster) is never borrowed.
 4. **NetEase and Better Lyrics** (off by default): often word-timed, but
    unofficial endpoints that may break or object to third-party use.
+5. **The words of another version.** A sped-up, slowed or live upload has
+   another length, so no timing fits it, but the words still do: EchoType
+   takes them from LRCLIB, or from another version of the song in your
+   library, and times them to your recording with word alignment.
+6. **Transcription** (Whisper), only when no words were found at all. A song
+   whose saved lyrics are a transcription is looked up again when you play it.
+
+Uploads are often tagged with the uploader as the artist and
+"Artist - Song (Sped Up)" as the title. The lookup also tries the artist and
+song from the title, without labels like "Sped Up" or "Official Video" and
+without channel names like "Artist - Topic".
 
 Players are found over MPRIS (D-Bus). Spotify's position sometimes stays at
 0; EchoType then uses its own clock. Some players update their position

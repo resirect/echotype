@@ -354,6 +354,11 @@ class Aligner:
         return result
 
 
+# Letters of one line further apart than this were stranded over a stretch
+# without singing (see sung_start).
+STRANDED_GAP = 3.0
+
+
 def place_plain(bodies, vocals, aligner):
     """Line start times for lyrics that have none: every word forced through the
     whole song at once (the model output is shared with the line pass that
@@ -374,15 +379,29 @@ def place_plain(bodies, vocals, aligner):
     if not tokens:
         raise ValueError('The lyrics have no words this aligner can read')
     spans = forced_align(logp, tokens, aligner.blank)
-    starts = {}
+    letters = {}
     for (first, _end, _score), index in zip(spans, owner):
-        if index >= 0 and index not in starts:
-            starts[index] = offset + first * HOP / RATE
+        if index >= 0:
+            letters.setdefault(index, []).append(offset + first * HOP / RATE)
     rows, last = [], 0.0
     for index, body in enumerate(bodies):
-        last = starts.get(index, last)
+        if index in letters:
+            last = sung_start(letters[index])
         rows.append((round(last, 3), body, []))
     return rows
+
+
+def sung_start(times):
+    """Where a placed line starts, from the times of its letters. Forced
+    through a stretch without singing (an intro, a solo), a line can leave a
+    letter or two stranded at the far side of it: split at the widest gap
+    and start where most of the line is."""
+    if len(times) < 2:
+        return times[0]
+    gap, at = max((b - a, i) for i, (a, b) in enumerate(zip(times, times[1:])))
+    if gap > STRANDED_GAP and len(times) - (at + 1) > at + 1:
+        return times[at + 1]
+    return times[0]
 
 
 def refine_starts(rows, vocals, aligner, agree=None):

@@ -75,6 +75,35 @@ def test_place_plain_follows_the_words():
     assert [(round(t, 2), b) for t, b, _w in rows] == [(1.0, 'ab'), (4.0, 'ba')]
 
 
+def test_a_letter_stranded_in_an_intro_does_not_start_the_line():
+    """The path can take a line's first letter from noise in a long intro;
+    the line starts where most of its letters are."""
+    worker = load_worker()
+    assert worker.sung_start([10.0, 10.2, 10.5, 11.0]) == 10.0          # ordinary line: untouched
+    assert worker.sung_start([1.7, 17.0, 17.3, 17.6, 18.0]) == 17.0      # first letter left in the intro
+    assert worker.sung_start([10.0, 10.3, 10.6, 25.0]) == 10.0           # last letter dragged into a solo
+    assert worker.sung_start([4.0]) == 4.0
+    labels = ['-', '|', 'A', 'B']
+    frames = 1100  # 22 s at 20 ms
+    logp = np.full((frames, 4), np.log(1e-3))
+    logp[:, 0] = np.log(.99)
+    for letter, at in (('A', 10), ('B', 1000), ('A', 1001), ('B', 1002), ('B', 1050), ('A', 1051)):  # noise at 0.2 s
+        logp[at] = np.log(1e-3)
+        logp[at, labels.index(letter)] = np.log(.99)
+
+    class Fake:
+        index = {c: i for i, c in enumerate(labels)}
+        sep, blank = 1, 0
+
+        def chars(self, word):
+            return [c for c in word.upper() if c in 'AB']
+
+        def window(self, source, start, end):
+            return logp, 0.0
+    rows = worker.place_plain(['abab', 'ba'], np.zeros(frames * worker.HOP, np.float32), Fake())
+    assert [round(t, 2) for t, _b, _w in rows] == [20.0, 21.0]
+
+
 def test_one_pasted_line_is_not_lyrics():
     """Ctrl+V with a link or a word in the clipboard keeps the song's lyrics."""
     import pytest

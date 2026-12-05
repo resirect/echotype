@@ -110,6 +110,14 @@ Status of the 2.0 rebuild.
   behind another song), a card in the top-left corner of the captions shows
   it: a turning arc, the step, a progress bar and the time taken. It redraws
   a few times a second only while it is shown.
+- Uploads get their real lyrics instead of a transcription: the lookup tries
+  the artist and song named in the title, keeps the words (not the timing) of
+  a version with another length, and falls back to the words of another
+  version in the library. Saved transcriptions are replaced when a real
+  lyrics source turns up.
+- Placing untimed lines: a line whose first letter the forced path left far
+  out in an intro or solo (more than 3 s before the rest of the line) now
+  starts where most of its letters are.
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
@@ -157,3 +165,9 @@ Plain lyrics (after 2.2.1): the same test songs with every time stamp removed. P
 lines by forcing all words through the whole song, then the usual line pass: 89.5% of words
 within 0.2 s, against 88.2% from the jittered line stamps. Better on most songs; one short
 song dropped from 76% to 39%: from its sixth line on, the placement drifted 2-24 s late.
+
+Stranded first letters (after 2.3.0), on the 20 English songs of the public
+JamendoLyrics set with untimed lyrics: 81.0% of words within 0.2 s, against
+80.2% before; eight songs better (one from 42% to 59%), one 1.4 points worse.
+Line-timed lyrics (hand line stamps moved up to 0.5 s): 82.2% both ways.
+Rejected: counting a long line back from its end (80.1%, one song 7 points worse).
