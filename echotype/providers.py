@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from . import HOMEPAGE, __version__
 from .lrc import (durations_match, match_by_time, normalized, parse_lrc, parse_ttml, parse_yrc,
-                  search_names, timing_kind, title_variants, with_second, words_only)
+                  search_names, timing_fits, timing_kind, title_variants, with_second, words_only)
 from .store import artist_text, atomic_write, cache_dir, duration as track_duration
 
 USER_AGENT = 'EchoType/%s' % __version__ + (' (+%s)' % HOMEPAGE if HOMEPAGE else '')
@@ -72,11 +72,13 @@ def lrclib(title, artist, album, duration):
         data = request('https://lrclib.net/api/get', params)
         if data and data.get('instrumental'):
             return Result('', 'LRCLIB · instrumental', True)
-        if data and data.get('syncedLyrics') and durations_match(data.get('duration'), duration):
+        fits = data and timing_fits(data.get('syncedLyrics') or '', data.get('trackName'), title, duration)
+        if data and data.get('syncedLyrics') and durations_match(data.get('duration'), duration) and fits:
             return Result(data['syncedLyrics'], 'LRCLIB')
-        if data and data.get('plainLyrics') and not plain and durations_match(data.get('duration'), duration):
+        if (data and data.get('plainLyrics') and not plain and durations_match(data.get('duration'), duration)
+                and fits):
             plain = data['plainLyrics']
-        if data and not other and not durations_match(data.get('duration'), duration):
+        if data and not other and not (durations_match(data.get('duration'), duration) and fits):
             other = data.get('syncedLyrics') or data.get('plainLyrics')
     for candidate in variants:
         records = request('https://lrclib.net/api/search',
@@ -84,7 +86,8 @@ def lrclib(title, artist, album, duration):
         matches = [r for r in records if r.get('syncedLyrics')
                    and normalized(r.get('trackName', '')) == normalized(candidate)
                    and normalized(r.get('artistName', '')) == normalized(artist)
-                   and durations_match(r.get('duration'), duration)]
+                   and durations_match(r.get('duration'), duration)
+                   and timing_fits(r['syncedLyrics'], r.get('trackName'), title, duration)]
         if matches:
             matches.sort(key=lambda r: (abs(float(r.get('duration') or duration or 0) - (duration or 0)),
                                        normalized(r.get('albumName', '')) != normalized(album or '')))

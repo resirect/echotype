@@ -186,6 +186,21 @@ def words_only(text):
     return '\n'.join(plain_lines(text))
 
 
+SPEED_LABEL = re.compile(r'sped[\s_-]*up|speed[\s_-]*up|slowed|nightcore|daycore', re.I)
+
+
+def timing_fits(text, found_title, wanted_title, duration):
+    """Whether a record whose length matches also has this recording's
+    timing. Speed edits are often uploaded under the plain song name with
+    the original's lyrics attached: a stamp after the end of the recording
+    gives that away, and so does a record without the "sped up" or
+    "slowed" label the wanted title has."""
+    if SPEED_LABEL.search(wanted_title or '') and not SPEED_LABEL.search(found_title or ''):
+        return False
+    rows = parse_lrc(text)
+    return not (duration and rows and rows[-1][0] > float(duration) + 1.0)
+
+
 def normalized(value):
     return ''.join(c for c in unicodedata.normalize('NFKC', str(value)).casefold() if c.isalnum())
 

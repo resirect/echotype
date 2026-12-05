@@ -115,6 +115,12 @@ Status of the 2.0 rebuild.
   a version with another length, and falls back to the words of another
   version in the library. Saved transcriptions are replaced when a real
   lyrics source turns up.
+- Timing that only looks like it fits: speed edits uploaded under the plain
+  song name carry the original's timing at the edit's length. A record whose
+  last stamp is after the end of the recording, or that lacks the "sped up" /
+  "slowed" / "nightcore" label of the wanted title, now gives words only. On
+  a sped-up upload that hit such a record: 54 of 54 lines aligned, against 29
+  with the borrowed timing.
 - Placing untimed lines: a line whose first letter the forced path left far
   out in an intro or solo (more than 3 s before the rest of the line) now
   starts where most of its letters are.

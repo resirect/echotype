@@ -423,6 +423,10 @@ In this order:
 3. **[LRCLIB](https://lrclib.net)**, a free, open lyrics database (usually
    line-timed). A result is only used if its length matches your recording, so
    timing from another version (sped up, live, remaster) is never borrowed.
+   Speed edits are often uploaded under the plain song name with the
+   original's lyrics attached, so a matching length is not enough: timing
+   that runs past the end of the recording, or a record without the "sped up"
+   or "slowed" label your title has, counts as another version.
 4. **NetEase and Better Lyrics** (off by default): often word-timed, but
    unofficial endpoints that may break or object to third-party use.
 5. **The words of another version.** A sped-up, slowed or live upload has

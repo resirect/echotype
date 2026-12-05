@@ -83,3 +83,30 @@ def test_fetch_tries_the_name_from_the_title(monkeypatch, tmp_path):
     assert result.source == 'LRCLIB'
     assert tried == [('Some Singer - Night Drive', 'uploader123'), ('Night Drive', 'Some Singer')]
     assert json.loads((tmp_path / 'cache.json').read_text())['source'] == 'LRCLIB'
+
+
+def test_timing_fits():
+    timed = '[00:01.00]one two\n[03:13.00]three four\n'
+    assert lrc.timing_fits(timed, 'Night Drive', 'Night Drive', 200)
+    assert not lrc.timing_fits(timed, 'Night Drive', 'Night Drive', 180)           # stamp after the end
+    assert not lrc.timing_fits(timed, 'Night Drive', 'Night Drive (sped up)', 200)  # label missing
+    assert lrc.timing_fits(timed, 'Night Drive (Sped Up)', 'Night Drive (sped up)', 200)
+    assert not lrc.timing_fits(timed, 'Night Drive', 'Night Drive (slowed + reverb)', 200)
+    assert lrc.timing_fits('one two', 'Night Drive', 'Night Drive', 10)            # no timing to check
+
+
+def test_lrclib_same_length_record_with_the_originals_timing(monkeypatch):
+    """A speed edit uploaded under the plain name, with the original's lyrics:
+    the length matches, the timing does not; only the words are used."""
+    edit = {'trackName': 'Night Drive', 'artistName': 'Some Singer', 'duration': 180,
+            'syncedLyrics': '[00:30.00]one two\n[03:13.00]three four\n', 'plainLyrics': 'one two\nthree four'}
+
+    def request(url, params):
+        return dict(edit) if url.endswith('/get') else [dict(edit)]
+    monkeypatch.setattr(providers, 'request', request)
+    for title in ('Night Drive', 'Night Drive (sped up)'):
+        result = providers.lrclib(title, 'Some Singer', '', 182)
+        assert result.source == 'LRCLIB · words of another version' and result.text == 'one two\nthree four'
+    edit['syncedLyrics'] = '[00:30.00]one two\n[02:50.00]three four\n'
+    assert providers.lrclib('Night Drive', 'Some Singer', '', 182).source == 'LRCLIB'
+    assert providers.lrclib('Night Drive (sped up)', 'Some Singer', '', 182).source.endswith('another version')
