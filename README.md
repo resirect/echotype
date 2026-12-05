@@ -565,7 +565,7 @@ python data/icons/make_icons.py   # redraw the icons
 - Caption font *EchoType Display* is derived from
   [Tektur](https://github.com/hyvyys/Tektur) (SIL OFL 1.1).
 - Vocal separation: [Demucs](https://github.com/facebookresearch/demucs).
-- Alignment models: torchaudio `WAV2VEC2_ASR_BASE_960H` (MIT); per-language
+- Alignment models: torchaudio `HUBERT_ASR_LARGE` (MIT); per-language
   wav2vec2 XLSR fine-tunes by their Hugging Face authors (listed in
   `echotype/align/models.py` with their licences).
 - Transcription: [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (MIT).

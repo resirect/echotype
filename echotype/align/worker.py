@@ -216,6 +216,17 @@ def separate(audio, workdir, device='cpu'):
     return vocals, mix16
 
 
+def english_on_disk(bundle):
+    """Whether torchaudio already has the English model (it downloads it on
+    first use). Only decides the message; a wrong guess costs nothing."""
+    import torch
+    try:
+        name = os.path.basename(bundle._path)
+    except AttributeError:
+        return True
+    return os.path.isfile(os.path.join(torch.hub.get_dir(), 'checkpoints', name))
+
+
 class Aligner:
     def __init__(self, language='en', allow_download=False, device='cpu'):
         import torch
@@ -231,8 +242,9 @@ class Aligner:
             self.upper = False
             self.accept = ACCEPT_LARGE
         else:
-            emit('Loading aligner model', .45)
             bundle = getattr(torchaudio.pipelines, models.ENGLISH)
+            emit('Loading aligner model' if english_on_disk(bundle)
+                 else 'Loading aligner model (first use downloads 1.2 GB)', .45)
             self.model = bundle.get_model().eval()
             self.labels = list(bundle.get_labels())
             self.blank, self.normalize, self.upper = 0, False, True
@@ -392,22 +404,28 @@ def place_plain(bodies, vocals, aligner):
     rows, last = [], 0.0
     for index, body in enumerate(bodies):
         if index in letters:
-            last = sung_start(letters[index])
+            last = sung_start(letters[index], vocals)
         rows.append((round(last, 3), body, []))
     return rows
 
 
-def sung_start(times):
+def sung_start(times, vocals):
     """Where a placed line starts, from the times of its letters. Forced
-    through a stretch without singing (an intro, a solo), a line can leave a
-    letter or two stranded at the far side of it: split at the widest gap
-    and start where most of the line is."""
+    through a stretch without singing (an intro, a break, a solo), a line can
+    be split across it: part where it is sung, part on bleed or noise at the
+    far side, which can even be most of its letters. Split at the widest
+    gap and start the line in the louder part of the separated vocals."""
     if len(times) < 2:
         return times[0]
     gap, at = max((b - a, i) for i, (a, b) in enumerate(zip(times, times[1:])))
-    if gap > STRANDED_GAP and len(times) - (at + 1) > at + 1:
-        return times[at + 1]
-    return times[0]
+    if gap <= STRANDED_GAP:
+        return times[0]
+
+    def loudness(first, last):
+        part = vocals[int(first * RATE):int((last + .3) * RATE)]
+        return float((part.astype('float64') ** 2).mean()) if len(part) else 0.0
+    early, late = loudness(times[0], times[at]), loudness(times[at + 1], times[-1])
+    return times[at + 1] if late > early else times[0]
 
 
 def refine_starts(rows, vocals, aligner, agree=None):

@@ -14,7 +14,11 @@ import re
 import unicodedata
 from types import SimpleNamespace
 
-ENGLISH = 'WAV2VEC2_ASR_BASE_960H'  # fairseq, MIT
+# fairseq, MIT; fine-tuned on LibriSpeech 960 h. Replaced WAV2VEC2_ASR_BASE_960H
+# (a third of the size): on the 20 English JamendoLyrics songs 90.5% of words
+# within 0.2 s from untimed lyrics (was 86.8%) and 91.8% from line-timed ones
+# (was 88.1%). The word step takes about twice as long; a 1.2 GB download.
+ENGLISH = 'HUBERT_ASR_LARGE'
 
 # language -> (Hugging Face repo, licence)
 HF_MODELS = {

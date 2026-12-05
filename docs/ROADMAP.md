@@ -124,9 +124,13 @@ Status of the 2.0 rebuild.
 - Aligned words are placed 70 ms earlier: the model reaches a word a little
   after it is heard (see Alignment evaluation). Lyrics aligned before keep
   their timing until aligned again.
-- Placing untimed lines: a line whose first letter the forced path left far
-  out in an intro or solo (more than 3 s before the rest of the line) now
-  starts where most of its letters are.
+- Placing untimed lines: a line the forced path split across an intro,
+  break or solo (a gap of more than 3 s between its letters) now starts in
+  the part that is louder in the separated vocals, not on bleed or noise.
+- English is aligned with HuBERT Large instead of wav2vec2 Base (both MIT,
+  fine-tuned on LibriSpeech): 3.7 points more words within 0.2 s. A 1.2 GB
+  download on first use (was 0.36 GB); the word step takes about twice as
+  long (on a processor, a 4-minute song went from 99 s to 205 s).
 
 ## Decided against
 - Automatic offset for streamed songs by listening for when the singing starts: tested on
@@ -194,3 +198,16 @@ even with exact stamps, 4% off by 0.5-2 s, 4% by 0.2-0.5 s. A model trained
 on singing would address those; the word-timed singing datasets found so
 far (DALI, the MUSDB18 lyrics extension) are non-commercial, ShareAlike, or
 restricted, which does not fit model files everyone downloads.
+
+Bigger English models, same set (with ONSET_LEAD, which stayed best at 70 ms
+for both): HuBERT Large 90.5% untimed / 91.8% line-timed, wav2vec2 Large
+(LV-60k) 89.0% / 89.8%, wav2vec2 Base 86.8% / 88.1%. HuBERT also leaves
+far fewer lines unconfirmed (1.3% of words against 4.1%). 15 of 20 songs
+better, the worst 2.6 points (untimed) or 5.2 (line-timed) worse; on the
+hand-timed song outside the set: same line-timed, +8 points untimed.
+Rejected: using the model's word times for lines it could not confirm
+instead of the syllable estimate (25% of those words within 0.2 s, the
+estimate 22-35%). Splitting a line by where most of its letters are
+(above) failed with HuBERT on a sped-up song: it matched most of the first
+line to faint bleed in the intro; the louder part is right there and
+scores the same on the set.

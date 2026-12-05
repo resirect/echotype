@@ -57,19 +57,19 @@ msgstr "Обои"
 msgid "System accent colour"
 msgstr "Акцентный цвет системы"
 
-#: echotype/lrc.py:432
+#: echotype/lrc.py:447
 msgid "Word-timed lyrics (.lrc)"
 msgstr "Текст с таймингом слов (.lrc)"
 
-#: echotype/lrc.py:432
+#: echotype/lrc.py:447
 msgid "Line-timed lyrics (.lrc)"
 msgstr "Текст с таймингом строк (.lrc)"
 
-#: echotype/lrc.py:433
+#: echotype/lrc.py:448
 msgid "Subtitles (.srt)"
 msgstr "Субтитры (.srt)"
 
-#: echotype/lrc.py:433
+#: echotype/lrc.py:448
 msgid "Plain text (.txt)"
 msgstr "Простой текст (.txt)"
 
@@ -1468,6 +1468,10 @@ msgstr "Прослушивание вокала"
 #: echotype/align/worker.py
 msgid "Loading aligner model"
 msgstr "Загрузка модели выравнивания"
+
+#: echotype/align/worker.py
+msgid "Loading aligner model (first use downloads 1.2 GB)"
+msgstr "Загрузка модели выравнивания (при первом запуске скачивается 1,2 ГБ)"
 
 #: echotype/align/worker.py
 msgid "Loading transcription model (first use downloads it)"

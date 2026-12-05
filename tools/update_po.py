@@ -15,6 +15,7 @@ from echotype.i18n import LOCALE_DIR, parse_po  # noqa: E402
 
 # Not literals in the interface code: progress messages the alignment worker prints.
 EXTRA = ['Aligning words', 'Done', 'Listening to the vocals', 'Loading aligner model',
+         'Loading aligner model (first use downloads 1.2 GB)',
          'Loading transcription model (first use downloads it)', 'Loading vocal separator',
          'No freely licensed aligner for this language', 'Re-checking unsure lines',
          'Separating vocals (first time for this song: a few minutes)', 'Transcribing']
